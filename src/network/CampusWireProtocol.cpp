@@ -15,17 +15,16 @@ constexpr SceneAlias scenes[] = {
 };
 }
 
-bool knownEra(const QString& era)
+bool validCampusId(const QString& id)
 {
-    return era == QLatin1String("parents") || era == QLatin1String("harry")
-        || era == QLatin1String("riddle");
-}
-
-bool knownScene(const QString& scene)
-{
-    for (const auto& entry : scenes)
-        if (scene == QLatin1String(entry.id)) return true;
-    return false;
+    const auto isLetter = [](QChar ch) { return ch >= QLatin1Char('a') && ch <= QLatin1Char('z'); };
+    if (id.isEmpty() || id.size() > 48 || !isLetter(id.front())) return false;
+    for (const auto ch : id) {
+        if (isLetter(ch) || (ch >= QLatin1Char('0') && ch <= QLatin1Char('9'))
+            || ch == QLatin1Char('_') || ch == QLatin1Char('-')) continue;
+        return false;
+    }
+    return true;
 }
 
 QString canonicalScene(const QString& location)

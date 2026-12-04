@@ -169,6 +169,11 @@ void ChatEventWidget::setSceneHeader(const QString &title)
 void ChatEventWidget::setInputHint(const QString &hint)
 {
     if (m_input) m_input->setPlaceholderText(hint);
+    if (m_objectiveLabel) {
+        m_objectiveLabel->setProperty("objective", hint);
+        m_objectiveLabel->setText(TR("chat.objective") + hint);
+        m_objectiveLabel->setVisible(!hint.isEmpty());
+    }
 }
 
 void ChatEventWidget::clearChoices()
@@ -180,6 +185,7 @@ void ChatEventWidget::clearChoices()
         delete item;
     }
     if (m_choiceBar) m_choiceBar->hide();
+    if (m_choicePrompt) m_choicePrompt->hide();
 }
 
 void ChatEventWidget::presentChoices(const QStringList &labels)
@@ -193,6 +199,7 @@ void ChatEventWidget::presentChoices(const QStringList &labels)
         m_choiceLayout->addWidget(btn, i / 3, i % 3);
     }
     if (m_choiceBar) m_choiceBar->show();
+    if (m_choicePrompt) m_choicePrompt->show();
 }
 
 void ChatEventWidget::buildUi()
@@ -244,11 +251,21 @@ void ChatEventWidget::buildUi()
     m_sceneHeaderLabel->setWordWrap(true);
     m_sceneHeaderLabel->hide();  // 默认隐藏，剧情开始时显示
     layout->addWidget(m_sceneHeaderLabel);
+    m_objectiveLabel = new QLabel(this);
+    m_objectiveLabel->setObjectName("SectionCaption");
+    m_objectiveLabel->setTextFormat(Qt::PlainText);
+    m_objectiveLabel->setWordWrap(true);
+    m_objectiveLabel->hide();
+    layout->addWidget(m_objectiveLabel);
 
     layout->addWidget(m_eventView, 1);
     layout->addLayout(inputLayout);
 
     // 选项按钮栏（开局剧情用，默认隐藏）。
+    m_choicePrompt = new QLabel(this);
+    m_choicePrompt->setObjectName("SectionCaption");
+    m_choicePrompt->hide();
+    layout->addWidget(m_choicePrompt);
     m_choiceBar = new QWidget(this);
     m_choiceBar->setObjectName("ChoiceBar");
     m_choiceLayout = new QGridLayout(m_choiceBar);
@@ -268,6 +285,9 @@ void ChatEventWidget::buildUi()
 void ChatEventWidget::retranslateUi()
 {
     if (m_titleLabel) m_titleLabel->setText(TR("title.chat"));
+    if (m_choicePrompt) m_choicePrompt->setText(TR("chat.available_actions"));
+    if (m_objectiveLabel) m_objectiveLabel->setText(TR("chat.objective")
+        + m_objectiveLabel->property("objective").toString());
     if (m_input)      m_input->setPlaceholderText(TR("chat.placeholder"));
     if (m_sendButton) m_sendButton->setText(TR("chat.send"));
     if (m_channelCombo) {

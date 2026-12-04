@@ -1,4 +1,8 @@
 #include "application/controller/CampusController.hpp"
+#include "application/story/talestate/CopperBirdInvestigation.hpp"
+#include "application/story/talestate/TaleStateTermStory.hpp"
+
+#include <QRandomGenerator>
 
 #include "application/dto/CampusDTO.hpp"
 #include "application/story/adapters/DiagonAlleyChapterAdapter.hpp"
@@ -298,6 +302,7 @@ CampusController::CampusController(QObject* parent)
                 }
                 (void)storyProgressService_->markWandClaimed(session->characterId);
                 handleRefreshInventory();
+                refreshCharacterProfile();
             });
     connect(prologueService_.get(), &prologue::PrologueService::stageChanged,
             this, [this](prologue::PrologueStage stage) {
@@ -343,6 +348,7 @@ CampusController::CampusController(QObject* parent)
                 session->currentState = storyStatus(*state);
                 emit playerLocationChanged(location, QString::fromStdString(session->currentState));
                 emit playerGoldChanged(state->gold);
+                refreshCharacterProfile();
 
                 const auto inventory = inventoryService_->listInventory({session->characterId});
                 if (inventory.success) emit inventoryRefreshed(inventory.items);
@@ -365,7 +371,8 @@ CampusController::CampusController(QObject* parent)
         storyRuntimeService_->setLanguage(language == arcane::ui::I18n::Lang::Chinese
                                               ? story::StoryLanguage::Chinese
                                               : story::StoryLanguage::English);
-        refreshSceneNpcs();
+        if (freeExplorationActive_ && !hasActiveStory()) publishFirstTerm(false);
+        else refreshSceneNpcs();
     };
     updateStoryLanguage(arcane::ui::I18n::instance().language());
     connect(&arcane::ui::I18n::instance(), &arcane::ui::I18n::languageChanged,
@@ -381,6 +388,8 @@ void CampusController::configureSessionService(std::shared_ptr<arcane::database:
                                                                  std::move(inventoryDao));
 }
 
+CampusController::~CampusController() = default;
+
 void CampusController::configureStoryProgressService(
     std::shared_ptr<arcane::database::StoryDAO> storyDao,
     std::shared_ptr<arcane::database::CharacterDAO> characterDao)
@@ -393,6 +402,7 @@ void CampusController::configureStoryPersistence(
     std::shared_ptr<arcane::database::DBConnection> connection)
 {
     firstTermStore_ = std::make_unique<world::FirstTermStore>(connection);
+    profileReader_ = std::make_unique<character::ProfileReader>(connection);
     npcInteraction_ = std::make_unique<open_world::npc::Interaction>(connection);
     storyPersistenceService_ =
         std::make_unique<story::persistence::StoryPersistenceService>(std::move(connection));
@@ -480,6 +490,7 @@ bool CampusController::startStoryChapter(story::ChapterDefinition chapter)
     }
     const bool started = storyRuntimeService_->start(std::move(chapter), std::move(state));
     if (!started) freeExplorationActive_ = startingFromExploration;
+    else if (startingFromExploration) emit onlineSceneChanged({});
     const auto* activeState = storyRuntimeService_->state();
     if (started && activeState
         && activeState->chapterId == QLatin1String("sorting_ceremony")
@@ -492,7 +503,7 @@ bool CampusController::startStoryChapter(story::ChapterDefinition chapter)
         && (activeState->chapterId == QLatin1String("first_charms_lesson")
             || activeState->chapterId == QLatin1String("turning_pages"))
         && activeState->chapterCompleted
-        && activeState->flags.contains(QStringLiteral("main_story_complete"))) {
+        && activeState->flags.contains(QStringLiteral("open_world_handoff_ready"))) {
         QTimer::singleShot(0, this, [this] {
             enterFreeExplorationMode(true);
         });
@@ -564,6 +575,7 @@ void CampusController::handleEnrollment(const dto::EnrollmentRequestDTO& request
             {session->characterId, "prologue", "diagon_alley", "diagon_alley_arrival", {}});
         emit playerGoldChanged(50);
     }
+    refreshCharacterProfile();
     prologueService_->begin(wand);
 }
 
@@ -620,11 +632,21 @@ void CampusController::handleLogin(const QString& studentName, const QString& ho
     eraPackage_.reset();
     ensureFirstTerm();
     restoreCustomNpcPack();
+    refreshCharacterProfile();
     resumeSavedStory();
 }
 
 void CampusController::handleChat(const QString& channel, const QString& text)
 {
+    if ((channel == QLatin1String("Location") || channel == QStringLiteral("地点")
+         || text.startsWith(QStringLiteral("/case "), Qt::CaseInsensitive))
+        && tryHandleInvestigationInput(text)) return;
+    if (!hasActiveStory()) {
+        if (const auto action = character::libraryLedgerCommand(text)) {
+            handleLibraryLedger(*action);
+            return;
+        }
+    }
     if (freeExplorationActive_) {
         const QString action = text.trimmed();
         const QHash<QString, world::TermAction> termCommands{
@@ -955,7 +977,9 @@ void CampusController::handlePrologueChoice(int index)
         return;
     }
     if (freeExplorationActive_ && index >= 0 && index < termChoices_.size()) {
-        handleTermAction(termChoices_.at(index));
+        const auto choice = termChoices_.at(index);
+        if (const auto* action = std::get_if<world::TermAction>(&choice)) handleTermAction(*action);
+        else handleInvestigationAction(std::get<QString>(choice));
         return;
     }
     publish({false, "No active story choice to respond to."});
@@ -1013,12 +1037,23 @@ void CampusController::handleMove(const QString& locationId)
         emit feedbackProduced(QStringLiteral("目前没有从这里通往该地点的路线。"));
         return;
     }
-    const auto result = campusService_->moveTo(*session, {locationId.toStdString()});
+    auto moved = *session;
+    const auto result = campusService_->moveTo(moved, {locationId.toStdString()});
     if (!result.success) {
         publish(result);
         return;
     }
     if (result.success) {
+        if (freeExplorationActive_ && firstTermState_) {
+            auto next = *firstTermState_;
+            next.explorationScene = locationId.toStdString();
+            if (firstTermStore_ && !firstTermStore_->save(session->characterId, next)) {
+                emit feedbackProduced(QStringLiteral("地点保存失败，你仍在原处。"));
+                return;
+            }
+            *firstTermState_ = std::move(next);
+        }
+        *session = std::move(moved);
         // The UI and story runtime use stable scene IDs; the DAO uses room names.
         session->currentLocation = locationId.toStdString();
         session->currentState = "Free exploration";
@@ -1100,6 +1135,16 @@ void CampusController::handleMove(const QString& locationId)
 
         emit playerLocationChanged(QString::fromStdString(session->currentLocation),
                                    QString::fromStdString(session->currentState));
+        if (freeExplorationActive_ && firstTermState_) {
+            if (character::checkLibraryLedger(*firstTermState_, locationId, false,
+                    world::TermAction::AskAboutLibraryLedger) == character::LedgerDecision::Allowed) {
+                const bool zh = arcane::ui::I18n::instance().language() == arcane::ui::I18n::Lang::Chinese;
+                emit campusMessageProduced(QStringLiteral("Story"), zh ? QStringLiteral("旁白") : QStringLiteral("Narrator"),
+                    zh ? QStringLiteral("高架上一册厚重的借阅册缓缓滑出，旁边的同学还低着头。你可以先处理它，也可以继续手头的事。")
+                       : QStringLiteral("A heavy ledger slips toward the edge of the top shelf. A nearby student hasn't noticed. You can intervene or carry on."));
+            }
+            publishFirstTerm(false);
+        }
     }
 }
 
@@ -1377,18 +1422,32 @@ void CampusController::enterFreeExplorationMode(bool announce)
     if (!state || (state->chapterId != QLatin1String("first_charms_lesson")
                    && state->chapterId != QLatin1String("turning_pages"))
         || !state->chapterCompleted
-        || !state->flags.contains(QStringLiteral("main_story_complete"))) {
+        || !state->flags.contains(QStringLiteral("open_world_handoff_ready"))) {
         return;
     }
 
-    const QString freeLocation = state->currentSceneId;
+    QString freeLocation = state->currentSceneId;
     if (state->chapterId == QLatin1String("turning_pages")) {
         rememberedEncounterOutcome_ = state->flags.contains(QStringLiteral("book_shared_with_rowan"))
             ? QStringLiteral("shared")
             : state->flags.contains(QStringLiteral("book_archived"))
                 ? QStringLiteral("archived") : QStringLiteral("private");
     }
+    // Active chapters always restore through their own runtime; this position belongs only to free exploration.
+    ensureFirstTerm();
     auto* session = activeSession();
+    if (session && firstTermState_) {
+        if (announce) {
+            const auto& saved = firstTermState_->explorationScene;
+            if (open_world::talestate::OpenWorldRouteGuard::containsScene(saved)) freeLocation = QString::fromStdString(saved);
+            else if (firstTermState_->forestChoice) freeLocation = QStringLiteral("forbidden_forest");
+        } else {
+            auto next = *firstTermState_;
+            next.explorationScene = freeLocation.toStdString();
+            if (!firstTermStore_ || firstTermStore_->save(session->characterId, next)) *firstTermState_ = std::move(next);
+            else emit feedbackProduced(QStringLiteral("离开章节时暂未保存新地点。"));
+        }
+    }
     if (session) {
         session->currentLocation = freeLocation.toStdString();
         session->currentState = "Free exploration";
@@ -1399,7 +1458,6 @@ void CampusController::enterFreeExplorationMode(bool announce)
     storyRuntimeService_->stop();
     freeExplorationActive_ = true;
     emit choicesPresented({});
-    ensureFirstTerm();
 
     const bool chinese = arcane::ui::I18n::instance().language()
         == arcane::ui::I18n::Lang::Chinese;
@@ -1447,13 +1505,28 @@ void CampusController::ensureFirstTerm()
     QString error;
     eraPackage_ = world::EraWorldPack::load(QString::fromStdString(firstTermState_->eraId), &error);
     if (!eraPackage_) emit feedbackProduced(error);
+    auto next = *firstTermState_;
+    const world::TaleStateTermStory story(eraPackage_.get());
+    if (!story.activateAvailableEvents(next, QRandomGenerator::global()->generate()).empty()) {
+        if (firstTermStore_ && firstTermStore_->save(session->characterId, next)) firstTermState_ = std::move(next);
+        else emit feedbackProduced(QStringLiteral("调查档案暂时无法保存。"));
+    }
     emit worldEraChanged(QString::fromStdString(firstTermState_->eraId));
 }
 
-void CampusController::publishFirstTerm()
+std::optional<character::Profile> CampusController::refreshCharacterProfile()
+{
+    const auto* session = activeSession();
+    auto profile = session && profileReader_ ? profileReader_->load(session->characterId, firstTermState_) : std::nullopt;
+    emit characterProfileChanged(profile);
+    return profile;
+}
+
+void CampusController::publishFirstTerm(bool announce)
 {
     refreshSceneNpcs();
     if (!firstTermState_) return;
+    const auto profile = refreshCharacterProfile();
     const auto& state = *firstTermState_;
     const int subject = world::FirstTermEngine::subjectFor(state);
     const QString schedule = state.complete ? QStringLiteral("第一学期前五周已完成")
@@ -1482,8 +1555,36 @@ void CampusController::publishFirstTerm()
     auto add = [&](world::TermAction action, const QString& label) {
         termChoices_.push_back(action); labels.push_back(label);
     };
+    const bool zh = arcane::ui::I18n::instance().language() == arcane::ui::I18n::Lang::Chinese;
+    const auto* session = activeSession();
+    const auto location = session ? storySceneForCampusLocation(QString::fromStdString(session->currentLocation)) : QString{};
+    if (freeExplorationActive_ && !hasActiveStory()) emit onlineSceneChanged(location);
+    for (const auto& choice : world::CopperBirdInvestigation::choices(state, location, zh)) {
+        termChoices_.push_back(choice.id);
+        labels.push_back(choice.label);
+    }
+    const auto offerLedger = [&] {
+        using enum world::TermAction;
+        const bool knowsLevitation = profile && profile->knowsLevitation();
+        if (character::checkLibraryLedger(state, location, knowsLevitation, CatchLibraryLedger) == character::LedgerDecision::Allowed)
+            add(CatchLibraryLedger, zh ? QStringLiteral("用漂浮咒托住借阅册") : QStringLiteral("Cast Levitation on the ledger"));
+        if (character::checkLibraryLedger(state, location, knowsLevitation, AskAboutLibraryLedger) == character::LedgerDecision::Allowed)
+            add(AskAboutLibraryLedger, zh ? QStringLiteral("请同学帮忙接住借阅册") : QStringLiteral("Ask for help with the ledger"));
+    };
+    if (const auto hint = world::CopperBirdInvestigation::hint(state, zh); !hint.isEmpty()) {
+        emit inputHintChanged(hint);
+    } else if (location == QLatin1String("library") && state.libraryLedger == world::LibraryLedgerOutcome::Unresolved
+        && !state.accidentPending && !state.critical && !state.forestChoice) {
+        emit inputHintChanged(zh ? QStringLiteral("高架上的借阅册正在滑落。你可以先接住它，也可以继续探索。")
+                                : QStringLiteral("The ledger is slipping. You can catch it or keep exploring."));
+    } else {
+        emit inputHintChanged(zh ? QStringLiteral("按当前课表行动，或在场景抽屉选择想去的地方。")
+                                : QStringLiteral("Follow your timetable or choose a place to explore in the scene drawer."));
+    }
     if (state.complete) {
-        emit choicesPresented({});
+        offerLedger();
+        emit choicesPresented(labels);
+        if (!announce) return;
         emit campusMessageProduced(QStringLiteral("Story"), QStringLiteral("学期旁白"),
             QStringLiteral("第一学期前五周结束。你上了%1节课，缺席%2节，吃了%3餐；这些成绩和选择已留在存档中。")
                 .arg(state.attended).arg(state.missed).arg(state.meals));
@@ -1513,7 +1614,9 @@ void CampusController::publishFirstTerm()
         if (state.phase == 5) add(world::TermAction::EnterForest, QStringLiteral("从庭院靠近禁林"));
         add(world::TermAction::Skip, QStringLiteral("跳过这段时间"));
     }
+    offerLedger();
     emit choicesPresented(labels);
+    if (!announce) return;
     emit campusMessageProduced(QStringLiteral("System"), QStringLiteral("学期日程"),
         schedule + QStringLiteral("。健康 %1/100，声望 %2。先移动到对应地点，再选择行动；也可以选择跳过。")
             .arg(state.health).arg(state.reputation));
@@ -1521,12 +1624,17 @@ void CampusController::publishFirstTerm()
 
 void CampusController::handleTermAction(world::TermAction action)
 {
+    if (character::isLibraryLedgerAction(action)) {
+        handleLibraryLedger(action);
+        return;
+    }
     if (!freeExplorationActive_ || !firstTermState_) return;
     auto* session = activeSession();
     if (!session) return;
+    const world::TaleStateTermStory story(eraPackage_.get());
     const auto result = world::FirstTermEngine::apply(*firstTermState_, action,
         storySceneForCampusLocation(QString::fromStdString(session->currentLocation)).toStdString(),
-        eraPackage_.get());
+        &story);
     if (!result.accepted) {
         const QString reason = QString::fromStdString(result.narration);
         emit feedbackProduced(reason);
@@ -1549,11 +1657,14 @@ void CampusController::handleTermAction(world::TermAction action)
         moved.currentLocation = destination;
         moved.currentState = "Free exploration";
     }
-    if (firstTermStore_ && !firstTermStore_->save(session->characterId, result.next)) {
+    auto next = result.next;
+    const auto eventNarration = story.activateAvailableEvents(next, QRandomGenerator::global()->generate());
+    if (forestEntry || forestExit) next.explorationScene = moved.currentLocation;
+    if (firstTermStore_ && !firstTermStore_->save(session->characterId, next)) {
         emit feedbackProduced(QStringLiteral("学期进度保存失败，本次行动没有生效。"));
         return;
     }
-    *firstTermState_ = result.next;
+    *firstTermState_ = std::move(next);
     if (forestEntry || forestExit) {
         *session = std::move(moved);
         emit playerLocationChanged(QString::fromStdString(session->currentLocation),
@@ -1561,8 +1672,82 @@ void CampusController::handleTermAction(world::TermAction action)
         emit sceneHeaderChanged(forestEntry ? TR("loc.forbiddenforest") : TR("loc.courtyard"));
     }
     emit campusMessageProduced(QStringLiteral("Story"), QStringLiteral("旁白"),
-        QString::fromStdString(result.narration));
+        QString::fromStdString(result.narration + eventNarration));
     publishFirstTerm();
+}
+
+void CampusController::handleLibraryLedger(world::TermAction action)
+{
+    const auto* session = activeSession();
+    const bool zh = arcane::ui::I18n::instance().language() == arcane::ui::I18n::Lang::Chinese;
+    const auto say = [zh](const char* chinese, const char* english) { return QString::fromUtf8(zh ? chinese : english); };
+    if (!session || !freeExplorationActive_ || !firstTermState_ || hasActiveStory()) {
+        emit feedbackProduced(say("自主探索开放后，再去图书馆看看。", "Visit the library after free exploration opens."));
+        return;
+    }
+    const auto profile = profileReader_ ? profileReader_->load(session->characterId, firstTermState_) : std::nullopt;
+    const auto scene = storySceneForCampusLocation(QString::fromStdString(session->currentLocation));
+    const bool known = profile && profile->knowsLevitation();
+    using enum character::LedgerDecision;
+    switch (character::checkLibraryLedger(*firstTermState_, scene, known, action)) {
+    case NotHere: emit feedbackProduced(say("图书馆的借阅册不在这里。", "The ledger is in the library.")); return;
+    case Busy: emit feedbackProduced(say("请先处理眼前的事件。", "Resolve the current event first.")); return;
+    case AlreadyResolved: emit feedbackProduced(say("借阅册已经放回书架。", "The ledger is already back on the shelf.")); return;
+    case NeedsLevitation:
+        emit feedbackProduced(say("你还不能施展漂浮咒，可以请旁边的同学帮忙。", "You can't cast Levitation yet, but you can ask the student nearby for help."));
+        return;
+    case Allowed: break;
+    }
+    const auto next = character::resolveLibraryLedger(*firstTermState_, scene, known, action);
+    if (!next || !firstTermStore_ || !firstTermStore_->save(session->characterId, *next)) {
+        emit feedbackProduced(say("借阅册的经历保存失败，本次行动没有生效。", "The ledger encounter couldn't be saved. No action was recorded."));
+        return;
+    }
+    *firstTermState_ = *next;
+    const bool cast = next->libraryLedger == world::LibraryLedgerOutcome::Levitation;
+    emit campusMessageProduced(QStringLiteral("Story"), say("旁白", "Narrator"), cast
+        ? say("你用漂浮咒托住借阅册，缓缓把它送回架上。旁边的同学抬起头，松了一口气。随身册记下了这次实战。",
+              "You steady the ledger with Levitation and lower it onto the shelf. The nearby student looks up in relief. Your journal records the field use.")
+        : say("你提醒旁边的同学。对方伸手接住借阅册，你扶稳书脊，两人一起把它放回架上。随身册记下了这次合作。",
+              "You alert the nearby student. They catch the ledger, you steady the spine, and together you put it back. Your journal records the moment."));
+    publishFirstTerm(false);
+}
+
+bool CampusController::tryHandleInvestigationInput(const QString& text)
+{
+    if (!freeExplorationActive_ || !firstTermState_ || hasActiveStory()) return false;
+    const auto action = world::CopperBirdInvestigation::command(*firstTermState_, text);
+    if (action.isEmpty()) return false;
+    handleInvestigationAction(action);
+    return true;
+}
+
+void CampusController::handleInvestigationAction(const QString& id)
+{
+    const auto* session = activeSession();
+    if (!session || !firstTermState_ || !freeExplorationActive_ || hasActiveStory()) return;
+    const bool zh = arcane::ui::I18n::instance().language() == arcane::ui::I18n::Lang::Chinese;
+    const auto title = zh ? QStringLiteral("铜鸟错签案") : QStringLiteral("The Copper Bird Case");
+    const auto location = storySceneForCampusLocation(QString::fromStdString(session->currentLocation));
+    const auto result = world::CopperBirdInvestigation::apply(*firstTermState_, location, id, zh);
+    if (!result) {
+        emit campusMessageProduced(QStringLiteral("System"), title,
+            world::CopperBirdInvestigation::denial(*firstTermState_, location, id, zh));
+        return;
+    }
+    if (result->next != firstTermState_->copperBird) {
+        auto next = *firstTermState_;
+        next.copperBird = result->next;
+        if (!firstTermStore_ || !firstTermStore_->save(session->characterId, next)) {
+            emit campusMessageProduced(QStringLiteral("System"), title,
+                zh ? QStringLiteral("调查进度保存失败。请重试这一步。")
+                   : QStringLiteral("The investigation could not be saved. Retry this step."));
+            return;
+        }
+        firstTermState_ = std::move(next);
+    }
+    for (const auto& line : result->narration) emit campusMessageProduced(QStringLiteral("Story"), title, line);
+    publishFirstTerm(false);
 }
 
 void CampusController::refreshSceneNpcs()

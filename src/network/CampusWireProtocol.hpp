@@ -20,8 +20,7 @@ struct Room {
     bool operator==(const Room&) const = default;
 };
 
-bool knownEra(const QString& era);
-bool knownScene(const QString& scene);
+bool validCampusId(const QString& id);
 QString canonicalScene(const QString& location);
 
 enum class ReadResult { Incomplete, Message, Invalid, TooLarge };

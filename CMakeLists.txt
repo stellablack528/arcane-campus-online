@@ -24,15 +24,31 @@ add_library(ArcaneOpenWorldRoutes STATIC
 target_include_directories(ArcaneOpenWorldRoutes PUBLIC src)
 target_link_libraries(ArcaneOpenWorldRoutes PUBLIC TaleStateCore)
 
-add_library(ArcaneFirstTerm STATIC
+add_library(ArcaneSchoolCalendar STATIC
     src/application/world/FirstTermEngine.hpp
-    src/application/world/FirstTermEngine.cpp
+    src/application/world/FirstTermEngine.cpp)
+target_include_directories(ArcaneSchoolCalendar PUBLIC src)
+set_target_properties(ArcaneSchoolCalendar PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+
+add_library(ArcaneFirstTerm STATIC
     src/application/world/FirstTermStore.hpp
-    src/application/world/FirstTermStore.cpp
-    src/application/world/EraWorldPack.hpp
-    src/application/world/EraWorldPack.cpp)
+    src/application/world/FirstTermStore.cpp)
 target_include_directories(ArcaneFirstTerm PUBLIC src)
-target_link_libraries(ArcaneFirstTerm PUBLIC TaleStateCore ArcaneCampusDatabase Qt6::Core)
+target_link_libraries(ArcaneFirstTerm PUBLIC ArcaneSchoolCalendar ArcaneCampusDatabase Qt6::Core)
+
+add_library(ArcaneWorldPack STATIC
+    src/application/world_pack/EraWorldPack.hpp
+    src/application/world_pack/EraWorldPack.cpp)
+target_include_directories(ArcaneWorldPack PUBLIC src)
+target_link_libraries(ArcaneWorldPack PUBLIC TaleStateCore Qt6::Core)
+
+add_library(ArcaneTaleStateRuntime STATIC
+    src/application/story/talestate/TaleStateTermStory.hpp
+    src/application/story/talestate/TaleStateTermStory.cpp
+    src/application/story/talestate/CopperBirdInvestigation.hpp
+    src/application/story/talestate/CopperBirdInvestigation.cpp)
+target_include_directories(ArcaneTaleStateRuntime PUBLIC src)
+target_link_libraries(ArcaneTaleStateRuntime PUBLIC ArcaneSchoolCalendar ArcaneWorldPack)
 
 add_library(ArcaneOpenWorldNpc STATIC
     src/application/open_world/npc/NpcCatalog.cpp
@@ -41,7 +57,13 @@ add_library(ArcaneOpenWorldNpc STATIC
 target_include_directories(ArcaneOpenWorldNpc PUBLIC src)
 target_link_libraries(ArcaneOpenWorldNpc PUBLIC ArcaneCampusDatabase Qt6::Core)
 
+add_library(ArcaneCharacterProfile STATIC src/application/character/CharacterProfile.cpp)
+target_include_directories(ArcaneCharacterProfile PUBLIC src)
+target_link_libraries(ArcaneCharacterProfile PUBLIC ArcaneFirstTerm)
+
 add_library(ArcaneCampusWire STATIC
+    src/network/CampusOnlineSession.hpp
+    src/network/CampusOnlineSession.cpp
     src/network/CampusWireProtocol.hpp
     src/network/CampusWireProtocol.cpp
     src/network/CampusWireServer.hpp
@@ -168,11 +190,19 @@ if(BUILD_TESTING)
     )
     target_include_directories(ArcaneCampusLocalSaveTest PRIVATE src)
     target_link_libraries(ArcaneCampusLocalSaveTest PRIVATE
-        ArcaneCampusDatabase ArcaneStoryEngine ArcaneStoryPersistence Qt6::Core)
+        ArcaneCampusDatabase ArcaneStoryEngine ArcaneStoryPersistence ArcaneCharacterProfile Qt6::Core)
     add_test(NAME ArcaneCampusLocalSaveTest COMMAND ArcaneCampusLocalSaveTest)
     set_tests_properties(ArcaneCampusLocalSaveTest PROPERTIES
         ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>"
     )
+
+    add_executable(ArcaneCharacterProfileWidgetTest tests/ui/CharacterProfileWidgetTest.cpp
+        src/ui/widgets/CharacterProfileWidget.cpp src/ui/I18n.cpp src/ui/I18n.hpp src/resources/resources.qrc)
+    target_link_libraries(ArcaneCharacterProfileWidgetTest PRIVATE ArcaneCharacterProfile ArcaneTaleStateRuntime Qt6::Widgets)
+    add_test(NAME ArcaneCharacterProfileWidgetTest COMMAND ArcaneCharacterProfileWidgetTest)
+    set_tests_properties(ArcaneCharacterProfileWidgetTest PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+        ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>")
 
     add_executable(ArcaneCampusLoginFlowTest
         tests/ui/LoginFlowTest.cpp
@@ -209,7 +239,7 @@ if(BUILD_TESTING)
     add_test(NAME ArcaneOpenWorldRouteTest COMMAND ArcaneOpenWorldRouteTest)
 
     add_executable(ArcaneFirstTermTest tests/world/FirstTermTest.cpp src/resources/resources.qrc)
-    target_link_libraries(ArcaneFirstTermTest PRIVATE ArcaneFirstTerm)
+    target_link_libraries(ArcaneFirstTermTest PRIVATE ArcaneFirstTerm ArcaneTaleStateRuntime)
     add_test(NAME ArcaneFirstTermTest COMMAND ArcaneFirstTermTest)
     set_tests_properties(ArcaneFirstTermTest PROPERTIES
         ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>")
@@ -407,8 +437,7 @@ if(BUILD_TESTING AND ARCANE_BUILD_MYSQL_INTEGRATION_TESTS)
     )
 endif()
 
-qt_add_executable(HogwartsOnline
-    src/main.cpp
+add_library(ArcaneCampusApplication STATIC
     src/application/do/CampusDO.hpp
     src/application/dto/CampusDTO.hpp
     src/application/vo/CampusVO.hpp
@@ -455,10 +484,26 @@ qt_add_executable(HogwartsOnline
     src/application/world/WorldEvent.cpp
     src/core/DeepSeekClient.hpp
     src/core/DeepSeekClient.cpp
-    src/ui/LoginWindow.h
-    src/ui/LoginWindow.cpp
     src/ui/I18n.hpp
     src/ui/I18n.cpp
+)
+target_include_directories(ArcaneCampusApplication PUBLIC src)
+target_link_libraries(ArcaneCampusApplication PUBLIC
+    ArcaneCharacterProfile ArcaneOpenWorldNpc ArcaneOpenWorldRoutes ArcaneTaleStateRuntime
+    ArcaneCampusDatabase ArcaneStoryEngine ArcaneStoryPersistence Qt6::Network)
+
+if(BUILD_TESTING)
+    add_executable(ArcanePlayableBaselineTest tests/application/PlayableBaselineTest.cpp src/resources/resources.qrc)
+    target_link_libraries(ArcanePlayableBaselineTest PRIVATE ArcaneCampusApplication)
+    add_test(NAME ArcanePlayableBaselineTest COMMAND ArcanePlayableBaselineTest)
+    set_tests_properties(ArcanePlayableBaselineTest PROPERTIES TIMEOUT 30
+        ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>")
+endif()
+
+qt_add_executable(HogwartsOnline
+    src/main.cpp
+    src/ui/LoginWindow.h
+    src/ui/LoginWindow.cpp
     src/ui/ApiKeyDialog.h
     src/ui/ApiKeyDialog.cpp
     src/ui/EnrollmentDialog.h
@@ -471,6 +516,7 @@ qt_add_executable(HogwartsOnline
     src/ui/widgets/ChatEventWidget.cpp
     src/ui/widgets/CharacterStatusWidget.h
     src/ui/widgets/CharacterStatusWidget.cpp
+    src/ui/widgets/CharacterProfileWidget.cpp
     src/ui/widgets/InventoryWidget.h
     src/ui/widgets/InventoryWidget.cpp
     src/ui/widgets/CourseScheduleWidget.h
@@ -489,12 +535,7 @@ qt_add_executable(HogwartsOnline
 target_include_directories(HogwartsOnline PRIVATE src)
 
 target_link_libraries(HogwartsOnline PRIVATE
-    ArcaneOpenWorldNpc
-    ArcaneOpenWorldRoutes
-    ArcaneFirstTerm
-    ArcaneCampusDatabase
-    ArcaneStoryEngine
-    ArcaneStoryPersistence
+    ArcaneCampusApplication
     ArcaneCampusWire
     Qt6::Widgets
     Qt6::Network

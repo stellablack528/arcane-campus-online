@@ -50,6 +50,21 @@ std::optional<FirstTermState> FirstTermStore::load(std::uint64_t characterId) co
     state.clueFound = object.value("clue_found").toBool();
     state.followupSeen = object.value("followup_seen").toBool();
     state.clueShared = object.value("clue_shared").toBool();
+    state.explorationScene = object.value("exploration_scene").toString().toStdString();
+    const auto ledger = object.value("library_ledger").toString();
+    if (ledger == QLatin1String("levitation")) state.libraryLedger = LibraryLedgerOutcome::Levitation;
+    else if (ledger == QLatin1String("help")) state.libraryLedger = LibraryLedgerOutcome::Help;
+    const auto investigation = object.value("copper_bird_case").toObject();
+    auto& copperBird = state.copperBird;
+    copperBird.registry = investigation.value("registry").toBool();
+    copperBird.witness = investigation.value("witness").toBool();
+    copperBird.compared = copperBird.registry && copperBird.witness && investigation.value("compared").toBool();
+    const auto ending = investigation.value("ending").toString();
+    if (copperBird.compared && ending == QLatin1String("public")) copperBird.ending = CopperBirdEnding::PublicCorrection;
+    else if (copperBird.compared && ending == QLatin1String("private")) copperBird.ending = CopperBirdEnding::PrivateReport;
+    copperBird.witnessFollowup = copperBird.ending != CopperBirdEnding::Open && investigation.value("rowan_followup").toBool();
+    copperBird.edition = investigation.value("edition").toString().toStdString();
+    if (copperBird.edition.empty() && (copperBird.registry || copperBird.witness)) copperBird.edition = "classic";
     const auto subjects = object.value("subjects").toArray();
     if (subjects.size() != 4 || state.day < 1 || state.day > 36 || state.phase < 0
         || state.phase > 6 || state.health < 0 || state.health > 100
@@ -64,6 +79,15 @@ bool FirstTermStore::save(std::uint64_t characterId, const FirstTermState& state
     if (!ready_ || !characterId) return false;
     QJsonArray subjects;
     for (int value : state.subjects) subjects.append(value);
+    const QString ledger = state.libraryLedger == LibraryLedgerOutcome::Levitation ? QStringLiteral("levitation")
+        : state.libraryLedger == LibraryLedgerOutcome::Help ? QStringLiteral("help") : QString{};
+    const auto& copperBird = state.copperBird;
+    const QString ending = copperBird.ending == CopperBirdEnding::PublicCorrection ? QStringLiteral("public")
+        : copperBird.ending == CopperBirdEnding::PrivateReport ? QStringLiteral("private") : QString{};
+    const QJsonObject investigation{
+        {"registry", copperBird.registry}, {"witness", copperBird.witness}, {"compared", copperBird.compared},
+        {"ending", ending}, {"rowan_followup", copperBird.witnessFollowup},
+        {"edition", QString::fromStdString(copperBird.edition)}};
     QJsonObject object{{"version", 1}, {"day", state.day}, {"phase", state.phase},
                        {"health", state.health}, {"reputation", state.reputation},
                        {"attended", state.attended}, {"missed", state.missed},
@@ -74,6 +98,9 @@ bool FirstTermStore::save(std::uint64_t characterId, const FirstTermState& state
                        {"accident_outcome", QString::fromStdString(state.accidentOutcome)},
                        {"clue_found", state.clueFound}, {"followup_seen", state.followupSeen},
                        {"clue_shared", state.clueShared},
+                       {"exploration_scene", QString::fromStdString(state.explorationScene)},
+                       {"library_ledger", ledger},
+                       {"copper_bird_case", investigation},
                        {"subjects", subjects}};
     const auto data = QJsonDocument(object).toJson(QJsonDocument::Compact).toStdString();
     const auto id = std::to_string(characterId);

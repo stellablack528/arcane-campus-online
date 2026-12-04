@@ -1,0 +1,406 @@
+{
+  "format": "storyforge.package/v1",
+  "id": "arcane-copper-bird-inquiry",
+  "title": "铜鸟错签案",
+  "version": "1.0.0",
+  "entry": {
+    "chapter": "chapter.inquiry",
+    "scene": "scene.library",
+    "node": "node.entry"
+  },
+  "variables": [
+    {
+      "id": "var.class",
+      "initial": ""
+    },
+    {
+      "id": "var.has-slip",
+      "initial": false
+    },
+    {"id": "var.day", "initial": 1},
+    {"id": "var.charms", "initial": 5}
+  ],
+  "agent_routes": [
+    {"from": "scene.library", "to": "scene.hall", "conditions": []},
+    {"from": "scene.library", "to": "scene.charms", "conditions": []},
+    {"from": "scene.hall", "to": "scene.library", "conditions": []},
+    {"from": "scene.hall", "to": "scene.charms", "conditions": []},
+    {"from": "scene.charms", "to": "scene.library", "conditions": []},
+    {"from": "scene.charms", "to": "scene.hall", "conditions": []}
+  ],
+  "agent_actions": [
+    {
+      "id": "action.activate.classic",
+      "text": "启用通常的器材名单",
+      "conditions": [{"type": "variable", "variable": "var.day", "op": "gte", "value": 8}],
+      "effects": [{"type": "complete_event", "event": "event.inquiry.active"}]
+    },
+    {
+      "id": "action.activate.reserve",
+      "text": "启用备用器材名单",
+      "conditions": [
+        {"type": "variable", "variable": "var.day", "op": "gte", "value": 8},
+        {"type": "any", "conditions": [
+          {"type": "variable", "variable": "var.charms", "op": "gte", "value": 15},
+          {"type": "variable", "variable": "var.class", "op": "eq", "value": "missed"}
+        ]}
+      ],
+      "effects": [{"type": "complete_event", "event": "event.inquiry.active"}]
+    },
+    {
+      "id": "action.register",
+      "text": "翻查借阅登记",
+      "conditions": [
+        {"type": "current_scene", "scene": "scene.library"},
+        {
+          "type": "not",
+          "condition": {
+            "type": "event_triggered",
+            "event": "event.registry"
+          }
+        }
+      ],
+      "effects": [
+        {"type": "complete_event", "event": "event.registry"},
+        {"type": "append_narrative", "text": "register"}
+      ]
+    },
+    {
+      "id": "action.stub",
+      "text": "核对借阅册里的存根",
+      "conditions": [
+        {"type": "current_scene", "scene": "scene.library"},
+        {
+          "type": "not",
+          "condition": {
+            "type": "event_triggered",
+            "event": "event.registry"
+          }
+        },
+        {"type": "variable", "variable": "var.has-slip", "op": "eq", "value": true}
+      ],
+      "effects": [
+        {"type": "complete_event", "event": "event.registry"},
+        {"type": "append_narrative", "text": "stub"}
+      ]
+    },
+    {
+      "id": "action.wing.cast",
+      "text": "查看铜鸟翅膀内侧",
+      "conditions": [
+        {"type": "current_scene", "scene": "scene.charms"},
+        {
+          "type": "not",
+          "condition": {
+            "type": "event_triggered",
+            "event": "event.witness"
+          }
+        },
+        {"type": "variable", "variable": "var.class", "op": "eq", "value": "cast"}
+      ],
+      "effects": [
+        {"type": "complete_event", "event": "event.witness"},
+        {"type": "append_narrative", "text": "wing.cast"}
+      ]
+    },
+    {
+      "id": "action.wing.other",
+      "text": "查看铜鸟翅膀内侧",
+      "conditions": [
+        {"type": "current_scene", "scene": "scene.charms"},
+        {
+          "type": "not",
+          "condition": {
+            "type": "event_triggered",
+            "event": "event.witness"
+          }
+        },
+        {"type": "variable", "variable": "var.class", "op": "ne", "value": "cast"}
+      ],
+      "effects": [
+        {"type": "complete_event", "event": "event.witness"},
+        {"type": "append_narrative", "text": "wing.other"}
+      ]
+    },
+    {
+      "id": "action.rowan.cast",
+      "text": "问罗温那天看见了什么",
+      "conditions": [
+        {"type": "current_scene", "scene": "scene.hall"},
+        {
+          "type": "not",
+          "condition": {
+            "type": "event_triggered",
+            "event": "event.witness"
+          }
+        },
+        {"type": "variable", "variable": "var.class", "op": "eq", "value": "cast"}
+      ],
+      "effects": [
+        {"type": "complete_event", "event": "event.witness"},
+        {"type": "append_narrative", "text": "rowan.cast"}
+      ]
+    },
+    {
+      "id": "action.rowan.help",
+      "text": "问罗温那天看见了什么",
+      "conditions": [
+        {"type": "current_scene", "scene": "scene.hall"},
+        {
+          "type": "not",
+          "condition": {
+            "type": "event_triggered",
+            "event": "event.witness"
+          }
+        },
+        {"type": "variable", "variable": "var.class", "op": "eq", "value": "help"}
+      ],
+      "effects": [
+        {"type": "complete_event", "event": "event.witness"},
+        {"type": "append_narrative", "text": "rowan.help"}
+      ]
+    },
+    {
+      "id": "action.rowan.missed",
+      "text": "问罗温那天看见了什么",
+      "conditions": [
+        {"type": "current_scene", "scene": "scene.hall"},
+        {
+          "type": "not",
+          "condition": {
+            "type": "event_triggered",
+            "event": "event.witness"
+          }
+        },
+        {"type": "variable", "variable": "var.class", "op": "eq", "value": "missed"}
+      ],
+      "effects": [
+        {"type": "complete_event", "event": "event.witness"},
+        {"type": "append_narrative", "text": "rowan.missed"}
+      ]
+    },
+    {
+      "id": "action.rowan.other",
+      "text": "问罗温那天看见了什么",
+      "conditions": [
+        {"type": "current_scene", "scene": "scene.hall"},
+        {
+          "type": "not",
+          "condition": {
+            "type": "event_triggered",
+            "event": "event.witness"
+          }
+        },
+        {"type": "variable", "variable": "var.class", "op": "ne", "value": "cast"},
+        {"type": "variable", "variable": "var.class", "op": "ne", "value": "help"},
+        {"type": "variable", "variable": "var.class", "op": "ne", "value": "missed"}
+      ],
+      "effects": [
+        {"type": "complete_event", "event": "event.witness"},
+        {"type": "append_narrative", "text": "rowan.other"}
+      ]
+    },
+    {
+      "id": "action.compare",
+      "text": "在长桌摊开两条线索",
+      "conditions": [
+        {"type": "current_scene", "scene": "scene.hall"},
+        {"type": "event_triggered", "event": "event.registry"},
+        {"type": "event_triggered", "event": "event.witness"},
+        {
+          "type": "not",
+          "condition": {
+            "type": "event_triggered",
+            "event": "event.compared"
+          }
+        }
+      ],
+      "effects": [
+        {"type": "complete_event", "event": "event.compared"},
+        {"type": "append_narrative", "text": "compare"}
+      ]
+    },
+    {
+      "id": "action.public",
+      "text": "请图书馆公开更正登记",
+      "conditions": [
+        {"type": "current_scene", "scene": "scene.library"},
+        {"type": "event_triggered", "event": "event.compared"},
+        {
+          "type": "not",
+          "condition": {
+            "type": "event_triggered",
+            "event": "event.public"
+          }
+        },
+        {
+          "type": "not",
+          "condition": {
+            "type": "event_triggered",
+            "event": "event.private"
+          }
+        }
+      ],
+      "effects": [
+        {"type": "complete_event", "event": "event.public"},
+        {"type": "append_narrative", "text": "public"}
+      ]
+    },
+    {
+      "id": "action.private",
+      "text": "把证据私下交给弗立维教授",
+      "conditions": [
+        {"type": "current_scene", "scene": "scene.charms"},
+        {"type": "event_triggered", "event": "event.compared"},
+        {
+          "type": "not",
+          "condition": {
+            "type": "event_triggered",
+            "event": "event.public"
+          }
+        },
+        {
+          "type": "not",
+          "condition": {
+            "type": "event_triggered",
+            "event": "event.private"
+          }
+        }
+      ],
+      "effects": [
+        {"type": "complete_event", "event": "event.private"},
+        {"type": "append_narrative", "text": "private"}
+      ]
+    },
+    {
+      "id": "action.followup.public",
+      "text": "和罗温聊聊调查之后的事",
+      "conditions": [
+        {"type": "current_scene", "scene": "scene.hall"},
+        {
+          "type": "not",
+          "condition": {
+            "type": "event_triggered",
+            "event": "event.followup"
+          }
+        },
+        {"type": "event_triggered", "event": "event.public"}
+      ],
+      "effects": [
+        {"type": "complete_event", "event": "event.followup"},
+        {"type": "append_narrative", "text": "followup.public"}
+      ]
+    },
+    {
+      "id": "action.followup.private",
+      "text": "和罗温聊聊调查之后的事",
+      "conditions": [
+        {"type": "current_scene", "scene": "scene.hall"},
+        {
+          "type": "not",
+          "condition": {
+            "type": "event_triggered",
+            "event": "event.followup"
+          }
+        },
+        {"type": "event_triggered", "event": "event.private"}
+      ],
+      "effects": [
+        {"type": "complete_event", "event": "event.followup"},
+        {"type": "append_narrative", "text": "followup.private"}
+      ]
+    },
+    {
+      "id": "action.notice.public",
+      "text": "查看借阅台的现行记录",
+      "conditions": [
+        {"type": "current_scene", "scene": "scene.library"},
+        {"type": "event_triggered", "event": "event.public"}
+      ],
+      "effects": [
+        {"type": "append_narrative", "text": "notice.public"}
+      ]
+    },
+    {
+      "id": "action.notice.private",
+      "text": "查看借阅台的现行记录",
+      "conditions": [
+        {"type": "current_scene", "scene": "scene.library"},
+        {"type": "event_triggered", "event": "event.private"}
+      ],
+      "effects": [
+        {"type": "append_narrative", "text": "notice.private"}
+      ]
+    },
+    {
+      "id": "action.cabinet.public",
+      "text": "查看教室的器材柜",
+      "conditions": [
+        {"type": "current_scene", "scene": "scene.charms"},
+        {"type": "event_triggered", "event": "event.public"}
+      ],
+      "effects": [
+        {"type": "append_narrative", "text": "cabinet.public"}
+      ]
+    },
+    {
+      "id": "action.cabinet.private",
+      "text": "查看教室的器材柜",
+      "conditions": [
+        {"type": "current_scene", "scene": "scene.charms"},
+        {"type": "event_triggered", "event": "event.private"}
+      ],
+      "effects": [
+        {"type": "append_narrative", "text": "cabinet.private"}
+      ]
+    }
+  ],
+  "chapters": [
+    {
+      "id": "chapter.inquiry",
+      "title": "铜鸟错签案",
+      "entry_scene": "scene.library",
+      "scenes": [
+        {
+          "id": "scene.library",
+          "title": "图书馆",
+          "entry_node": "node.entry",
+          "nodes": [
+            {
+              "id": "node.entry",
+              "text": "图书馆",
+              "choices": [],
+              "terminal": false
+            }
+          ]
+        },
+        {
+          "id": "scene.charms",
+          "title": "魔咒课教室",
+          "entry_node": "node.entry",
+          "nodes": [
+            {
+              "id": "node.entry",
+              "text": "魔咒课教室",
+              "choices": [],
+              "terminal": false
+            }
+          ]
+        },
+        {
+          "id": "scene.hall",
+          "title": "大礼堂",
+          "entry_node": "node.entry",
+          "nodes": [
+            {
+              "id": "node.entry",
+              "text": "大礼堂",
+              "choices": [],
+              "terminal": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

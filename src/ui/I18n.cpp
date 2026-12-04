@@ -62,6 +62,8 @@ void I18n::seed()
     seedPair("title.housecup",  "学院杯 ⏳",          "House Cup ⏳");
     seedPair("title.status",    "学生状态",           "Student Status");
     seedPair("title.chat",      "正在发生",           "The Living Story");
+    seedPair("chat.objective",  "当前提示：",         "Current guide: ");
+    seedPair("chat.available_actions", "可执行行动",   "Available actions");
     seedPair("title.inventory", "背包",               "Inventory");
     seedPair("title.classes",   "今日课程",           "Today Classes");
     seedPair("title.members",   "在线校园",           "Online Campus");
@@ -83,6 +85,7 @@ void I18n::seed()
     seedPair("drawer.tab.house",        "学院",                     "House");
     seedPair("drawer.tab.classes",      "课程",                     "Classes");
     seedPair("drawer.tab.inventory",    "背包",                     "Bag");
+    seedPair("drawer.tab.profile",      "档案",                     "Profile");
 
     // ---------------- 菜单 ----------------
     seedPair("menu.character", "角色",          "Character");

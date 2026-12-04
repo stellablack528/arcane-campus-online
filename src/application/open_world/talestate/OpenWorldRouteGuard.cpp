@@ -56,6 +56,13 @@ storyforge::StoryPackage makePackage()
 
 } // namespace
 
+bool OpenWorldRouteGuard::containsScene(const std::string& sceneId)
+{
+    for (const auto* id : kScenes)
+        if (sceneId == id) return true;
+    return false;
+}
+
 RouteDecision OpenWorldRouteGuard::check(const std::string& currentSceneId,
                                          const std::string& destinationSceneId)
 {

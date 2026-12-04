@@ -1,423 +1,76 @@
-# Arcane Campus Online 🏰
+# Arcane Campus Online
 
-> A multiplayer online text RPG built with C++20 and Qt6, with automatic local SQLite saves and optional MySQL development support.
->
-> 基于 C++20 + Qt6 构建的多人在线文字 RPG；单人剧情自动保存到本地 SQLite，MySQL 作为可选开发配置。
+一款可单人游玩、也可与朋友小范围联机的魔法校园文字 RPG。玩家从对角巷入学，在校园里学会咒语、探索、和会记得上次交谈的 NPC 相遇。项目同时用这些真实玩法练习 C++ 网络编程与数据库事务。
 
----
+A magical-campus text RPG for solo play and small trusted multiplayer groups. The project uses real gameplay to demonstrate C++ networking and transactional persistence.
 
-## 项目简介 / About
+## 快速试玩 / Quick start
 
-### 中文
+使用支持 C++20 的编译器、CMake 3.20+、Qt 6（Core、Widgets、Network、Sql 与 SQLite 驱动）。也可以在 Qt Creator 打开根目录 `CMakeLists.txt`，选择桌面 Qt Kit，构建并运行 `HogwartsOnline`。
 
-**Arcane Campus Online** 是一个以魔法校园为背景的多人在线文字 RPG 社交平台。
+```sh
+cmake -S . -B build
+cmake --build build --config Debug
+ctest --test-dir build -C Debug --output-on-failure
+```
 
-项目从一个轻量级 Socket 聊天室开始，逐步演进为支持多场景、多角色、实时互动的虚拟校园世界。玩家以角色身份进入世界，在礼堂、图书馆、天文塔、公共休息室等场景中进行聊天、社交、探索与互动。
+首次运行选择「创建新生角色」。默认自动创建本地 `campus.sqlite`，不需要 MySQL 或 AI Key。选好魔杖偏好后从对角巷开始，亲自领魔杖、买齐用品，再乘车、分院、上第一堂魔咒课。用登记时的**用户名和学院**继续角色。[本地试玩指南](docs/PLAY_LOCAL_QT_CREATOR.md)
 
-除了构建一个完整的文字世界之外，本项目也是一个持续迭代的 Linux 网络编程与桌面应用实践平台，用于探索现代 C++ 后端开发中的分层架构、数据库设计、连接池、以及客户端开发技术。
+### 同机双人演示 / Two-player demo
 
-> 本项目为非商业同人作品。
-> Harry Potter © J.K. Rowling / Warner Bros. 版权所有。
+1. 启动同一构建下的 `ArcaneCampusLiveServer`（Windows 为 `.exe`）。默认监听 `127.0.0.1:8888`。
+2. 打开两个客户端，用两个不同昵称、**相同时代**的学生完成第一堂魔咒课，再一起去大礼堂。
+3. 在「地点」频道发言。让其中一位去图书馆，验证不再收到礼堂发言；再用 `/owl 昵称 内容` 验证跨场景送信。
 
-### English
+这是本机或可信局域网试玩，不是面向公网的服务。客户端与服务端请使用同版本；目前联机共享聊天和在场信息，不共享剧情存档。局域网配置与协议见[联机说明](src/network/README.md)。
 
-**Arcane Campus Online** is a multiplayer online text RPG social platform inspired by the magical world of Harry Potter.
+## 当前可玩内容 / Playable today
 
-Starting from a lightweight socket chatroom, the project gradually evolves into a multi-scene, multi-character, real-time interactive virtual campus. Players enter the world as characters and interact with others in locations such as the Great Hall, Library, Astronomy Tower, Dormitories, and more.
+- **新生序章：** 创建学生、定制魔杖、对角巷采购、入学旅程、四学院分院、练习并掌握漂浮咒。
+- **校园生活：** 上课、用餐、休息、探索和禁林风险；首周「铜鸟失控」会根据魔咒水平、缺课和玩家选择留下不同后果。第 3～5 周目前以日程为主，不算完整剧情。[学期玩法](docs/FIRST_TERM_WEEKS_1_5.md)
+- **能力与人物：** 随身册查看档案、魔杖、咒语和重要经历；在图书馆用漂浮咒或请同学帮忙接住借阅册。三个时代已有双语 NPC 卡和交谈记忆；可导入原创角色包。[NPC 角色包](docs/reports/OPEN_WORLD_NPC_TASK_REPORT.md)
 
-The platform aims to provide an immersive text-based social experience while serving as a practical playground for modern C++ backend architecture, database engineering, and desktop client development.
-
-> Fan Project — Non-commercial use only.
-> Harry Potter © J.K. Rowling / Warner Bros. All rights reserved.
-
----
-
-## ✨ 已实现功能 / Implemented Features
-
-### 🎮 客户端 (Qt6 Desktop Client)
-
-| 功能 | 说明 |
-|------|------|
-| 🪄 登录系统 | 选择学院、定制魔杖、真实数据库验证 |
-| 🏠 主界面 | 8 个功能 Widget + 暗色魔法主题 |
-| 💬 聊天事件面板 | 羊皮纸风格，支持多频道（Location / World / Party）|
-| 📖 对角巷序章 | 四家商店自由探索、采购闭环、断点续玩 |
-| 🚂 入学旅程 | 国王十字 → 九又四分之三站台 → 霍格沃茨特快 → 霍格莫德车站 |
-| 🎩 分院与魔咒课 | 黑湖渡船、四学院专属分院、漂浮咒练习，完成后进入自主探索 |
-| 📚 自己翻页的书 | 礼堂、图书馆、庭院可往返调查；漂浮咒和求助都能推进，处理方式影响 NPC 下次见面的回应 |
-| 🕊️ 校园联机试玩 | 同场景聊天、移动后场景隔离、跨场景猫头鹰私信（可信网络试玩） |
-| ⌨️ 自由行动输入 | 中英文动作解析；按钮是建议而非唯一路径 |
-| 🧠 NPC 记忆 | 交谈与忽略会改变好感和之后的招呼 |
-| 📦 数据驱动剧情 | 商店、NPC、商品与双语叙事由 JSON 内容包提供 |
-| ⚙️ 通用剧情引擎基础 | 类型化条件/效果、StoryDelta、统一叙事事件、内容校验与图可达性检查 |
-| 🎭 剧情运行时 | 通用引擎已接管多章节主流程；提交成功后才把场景、旁白、NPC、玩家行动与选项送入中央叙事框 |
-| 💾 剧情事务与恢复 | 原子保存金币、背包、NPC 记忆、章节进度与事件日志；支持完整断点恢复 |
-| 💽 零配置本地存档 | 首次启动自动创建 SQLite，退出后继续角色与剧情；MySQL 开发库仍可选用 |
-| 🎒 背包系统 | **真实数据库对接**（InventoryDAO）|
-| 🗺️ 活点地图 | **真实数据库对接**（InventoryDAO + LocationDAO）|
-| 📋 任务系统 | **真实数据库对接**（QuestDAO）|
-| 👤 角色状态面板 | 显示学院、等级、位置、状态 |
-| 🕐 校园时钟 | 实时刷新 |
-| 🏆 学院积分排行 | 4 个学院实时排名 |
-| 🤖 NPC AI 对话 | DeepSeek API 驱动 |
-
-DeepSeek 密钥只从本机设置或环境变量读取，不进入源码与 Git。配置方式与安全边界见
-[docs/AI_CONFIGURATION.md](docs/AI_CONFIGURATION.md)。
-
-本机双人试玩：先运行构建目录中的 `ArcaneCampusLiveServer.exe`，再分别启动两个客户端；双方完成魔咒课后进入同一场景，在“地点”频道发言。输入 `/owl 昵称 内容` 可以跨场景送信。详细步骤与当前联机边界见 [魔咒课与联机校园任务报告](docs/reports/CHARMS_AND_LIVE_CAMPUS_TASK_REPORT.md)。
-
-魔咒课后可以在礼堂找罗温、在图书馆调查旧书，或在庭院查看喷泉刻字，开启 [“自己翻页的书”探索事件](docs/reports/TURNING_PAGES_EXPLORATION_TASK_REPORT.md)。
-
-### 🗄️ 后端数据层（MySQL）
-
-| 模块 | 状态 |
-|------|------|
-| 真实 MySQL 驱动（MySqlDatabaseDriver） | ✅ 动态加载 libmysql.dll |
-| 数据库连接池（RAII） | ✅ |
-| INI 配置加载（DatabaseConfigLoader） | ✅ |
-| 15 张表完整 Schema（含剧情状态、魔杖与 NPC 记忆） | ✅ |
-| 种子数据（3 个测试用户 + 4 个角色 + 活点地图道具） | ✅ |
-
----
-
-## 🛠️ 技术栈 / Tech Stack
-
-| 层次 / Layer | 技术 / Technology |
-|---|---|
-| 开发语言 / Language | **C++20** |
-| 操作系统 / OS | Windows / Linux（开发用 Windows，生产用 Ubuntu） |
-| 数据库 / Database | **SQLite 本地自动存档**；MySQL 8.0 可选 |
-| 数据库抽象 | **Strategy Pattern · Connection Pool (RAII) · DAO Pattern** |
-| 服务端分层 | Controller → Service → DAO → DO / DTO / VO |
-| 客户端 / Client | **Qt6 Widgets** · QSS 主题（墨绿炭黑·Quiet Library Theme） |
-| 缓存系统 / Cache | Redis（规划中） |
-| 构建工具 / Build | CMake + CTest |
-
----
-
-## 🏗️ 系统架构 / Architecture
+## 实际架构 / Current architecture
 
 ```mermaid
-graph TD
-    %% 客户端层
-    subgraph Client ["🎮 Client Layer - Qt6 Desktop Application"]
-        UI["Qt6 Widgets / Dark QSS Theme"]
-        Controller["CampusController / Signals & Slots Hub"]
-        ClientNet["Qt TCP Client Socket Manager"]
-
-        UI <--> Controller
-        Controller <--> ClientNet
-    end
-
-    %% TCP 网络通信层
-    ClientNet <-->|"TCP Binary/JSON Protocol (Length-Header + Body)"| ServerNet
-
-    %% Linux 高并发服务端
-    subgraph LinuxServer ["🏰 Linux C++ High-Performance Server System"]
-        ServerNet["Epoll Reactor Network Layer (Non-blocking I/O)"]
-        ThreadPool["Producer-Consumer Thread Pool"]
-        Router["ClientCommandRouter / Message Dispatcher"]
-
-        ServerNet --> ThreadPool
-        ThreadPool --> Router
-    end
-
-    %% 业务逻辑层
-    subgraph BusinessLayer ["⚙️ Business Services Layer"]
-        Router --> SessionSvc["SessionService"]
-        Router --> ChatSvc["ChatService"]
-        Router --> MapSvc["MapService / Marauder's Map"]
-        Router --> AISvc["DeepSeek AI Integration"]
-    end
-
-    %% 数据持久化层
-    subgraph DataLayer ["🗄️ Persistence & Storage Layer"]
-        SessionSvc & ChatSvc & MapSvc --> DAO["DAO Pattern Abstraction"]
-        DAO --> DBPool["DBConnectionPool RAII"]
-        DBPool --> MySQL[(MySQL 8.0 Database)]
-        DAO -. Planned .-> Redis[(Redis Session & Cache)]
-    end
-
-    %% 样式美化
-    classDef clientStyle fill:#1e222a,stroke:#61afef,stroke-width:2px,color:#abb2bf;
-    classDef serverStyle fill:#21252b,stroke:#98c379,stroke-width:2px,color:#abb2bf;
-    classDef appStyle fill:#2c313a,stroke:#e5c07b,stroke-width:2px,color:#abb2bf;
-    classDef dbStyle fill:#1b1d23,stroke:#c678dd,stroke-width:2px,color:#abb2bf;
-
-    class UI,Controller,ClientNet clientStyle;
-    class ServerNet,ThreadPool,Router serverStyle;
-    class SessionSvc,ChatSvc,MapSvc,AISvc appStyle;
-    class DAO,DBPool,MySQL,Redis dbStyle;
+flowchart LR
+    UI[Qt 6 Widgets] --> App[应用层入口]
+    App --> Calendar[游戏与学期]
+    App --> TaleState[TaleState 剧情运行时]
+    World[世界包] --> TaleState
+    Calendar -->|日程与课堂结果| TaleState
+    App --> SQLite[(本地 SQLite 存档)]
+    App --> Client[网络会话]
+    Client <-->|Qt TCP 与换行分隔的 JSON| Server[独立校园联机服务]
 ```
 
-### 服务端分层 / Server Layering
+| 层 | 现在使用的技术与边界 |
+|---|---|
+| 游戏与学期 | `ArcaneSchoolCalendar` 负责课表、健康、出勤和学期推进。主线为从入学到毕业，当前可玩范围是第一学期第 1～5 周。第一堂魔咒课只解锁自由探索 |
+| 世界包 | `ArcaneWorldPack` 加载现有三个时代，提供地点、事件版本、双语人物绑定和证据文本 |
+| 剧情 | `ArcaneTaleStateRuntime` 根据日程和角色状态筛选可用事件，应用条件与效果。所选案件版本和玩家决定随档保存 |
+| 网络 | `ArcaneCampusWire` 提供 Qt TCP、开房、场景聊天、在线猫头鹰与重连。按世界 ID 和公共场景 ID 分房，单人章节期间离房。`ArcaneCampusLiveServer` 可独立运行 |
+| 数据库 | 默认 SQLite 自动存档，DAO 与 RAII 事务；MySQL 是可选的 Windows 开发路径，非 Linux 部署依赖 |
+| Linux 原生实验 | [`src/server`](src/server/TESTING.md) 可单独构建。POSIX 非阻塞 socket 原型目前以接收连接为主，尚未接管游戏联机 |
+| 构建与验证 | CMake、CTest；Qt 回环联机、章节回归、真实 SQLite 保存恢复与故障注入 |
 
-| 层 | 命名空间 | 目录 | 职责 |
-|---|---------|------|------|
-| **Controller** | `arcane::application::controller` | `src/application/controller/` | 信号槽路由，参数绑定 |
-| **Service** | `arcane::application::service` | `src/application/service/` | 核心业务逻辑编排，DAO 注入 |
-| **DAO** | `arcane::database` | `database/include/, database/src/` | 数据库 CRUD，参数化查询 |
-| **DO** | `arcane::application::do_model` | `src/application/do/` | 数据库表映射对象 |
-| **DTO** | `arcane::application::dto` | `src/application/dto/` | 请求参数封装 |
-| **VO** | `arcane::application::vo` | `src/application/vo/` | 接口返回视图对象 |
-| **Router** | `arcane::application::router` | `src/application/router/` | 未来 TCP 网络层的命令路由预留 |
+**`epoll`、共享协作事件和 Linux 压测尚未交付。** Redis、线程池与公网部署不是 v1 前置条件。
 
----
+## 工程验证 / Engineering evidence
 
-## 📂 项目结构 / Project Structure
-
-```
-HogwartsOnline/
-├── CMakeLists.txt                      # 顶层构建脚本
-│
-├── database/                           # ── 数据层（独立静态库）──
-│   ├── include/                        # DAO + 驱动接口（14 个 hpp）
-│   │   ├── IDatabaseDriver.hpp
-│   │   ├── DBConnection.hpp
-│   │   ├── DBConnectionPool.hpp
-│   │   ├── DatabaseConfigLoader.hpp
-│   │   ├── RecordMapper.hpp
-│   │   └── User/Character/Room/Friend/Message/NPC/
-│   │       Inventory/Quest/Location/StoryDAO.hpp
-│   │
-│   ├── src/                            # DAO + 驱动实现（全部真实 SQL）
-│   │   ├── MySqlDatabaseDriver.cpp     # MySQL C API（动态加载 libmysql.dll）
-│   │   ├── NoopDatabaseDriver.cpp
-│   │   └── 10 个 DAO.cpp
-│   │
-│   ├── sql/                            # 数据库脚本
-│   │   ├── init_mysql.sql              # 完整数据库建表
-│   │   ├── seed_mysql.sql              # 种子数据（用户、角色、活点地图道具等）
-│   │   └── migrate_v1-v4*.sql           # 增量迁移（v4：通用剧情状态与事件日志）
-│   │
-│   ├── scripts/                        # PowerShell 脚本
-│   │   ├── import_mysql.ps1
-│   │   └── verify_mysql.ps1
-│   │
-│   ├── seed_redis_commands.txt
-│   └── config/database.ini.example     # 数据库配置模板
-│
-├── src/                                # ── 应用层（Qt6 客户端）──
-│   ├── main.cpp                        # 入口：数据库接入 + 信号槽连接
-│   │
-│   ├── application/
-│   │   ├── do/CampusDO.hpp             # 4 个 DO
-│   │   ├── dto/CampusDTO.hpp           # 8 个 DTO
-│   │   ├── vo/CampusVO.hpp             # 8 个 VO + 1 别名
-│   │   ├── service/
-│   │   │   ├── SessionService          # ✅ 接 UserDAO+CharacterDAO（真实登录）
-│   │   │   ├── ChatService             # ✅ 接 MessageDAO（聊天持久化）
-│   │   │   ├── InventoryService        # ✅ 接 InventoryDAO
-│   │   │   ├── QuestService            # ✅ 接 QuestDAO
-│   │   │   ├── MapService              # ✅ 接 InventoryDAO+LocationDAO（活点地图）
-│   │   │   ├── CampusService           # 🔧 硬编码（待接 RoomDAO）
-│   │   │   └── SocialService           # 🔧 硬编码（待接 FriendDAO）
-│   │   ├── prologue/
-│   │   │   ├── PrologueService         # ✅ 新生创建 → 对角巷 → 魔杖领取闭环
-│   │   │   └── WandLoreService         # ✅ DeepSeek 解读 + 本地降级档案
-│   │   ├── diagon_alley/
-│   │   │   ├── DiagonAlleyCatalog       # ✅ JSON 内容包读取与查询
-│   │   │   ├── DiagonAlleyActionParser  # 🧪 旧运行时的回归测试解析器
-│   │   │   └── DiagonAlleyService       # 🧪 仅保留作新旧等价性测试基准
-│   │   ├── story/
-│   │   │   ├── StoryTypes               # ✅ 通用条件、效果、状态与 StoryDelta
-│   │   │   ├── StoryContentLoader        # ✅ JSON 白名单解析
-│   │   │   ├── StoryContentValidator     # ✅ 引用、双语与可达性校验
-│   │   │   ├── StoryEngine               # ✅ 确定性条件判断与内存执行
-│   │   │   ├── StoryRuntimeService        # ✅ 多章节运行入口：先事务提交，再向中央叙事框发布事件
-│   │   │   ├── persistence/
-│   │   │   │   └── StoryPersistenceService # ✅ StoryDelta 原子提交与完整状态恢复
-│   │   │   ├── campaign/
-│   │   │   │   ├── StoryChapterCatalog     # ✅ 章节注册与跨章节目标校验
-│   │   │   │   └── StoryCampaignService     # ✅ 内置新生战役编排
-│   │   │   └── adapters/
-│   │   │       └── DiagonAlleyChapterAdapter # ✅ 旧内容到通用章节的迁移桥
-│   │   ├── controller/
-│   │   │   └── CampusController        # 信号槽枢纽（16 slots + 6 signals）
-│   │   └── router/
-│   │       └── ClientCommandRouter     # ✅ 未来 TCP 网络层命令路由预留
-│   │
-│   ├── ui/
-│   │   ├── LoginWindow.{h,cpp}         # 登录窗口
-│   │   ├── EnrollmentDialog.{h,cpp}    # 新生档案与魔杖登记
-│   │   ├── MainWindow.{h,cpp}          # 主窗口
-│   │   └── widgets/                    # 8 个功能 Widget
-│   │       ├── CampusTimeWidget
-│   │       ├── CharacterStatusWidget
-│   │       ├── ChatEventWidget
-│   │       ├── CourseScheduleWidget
-│   │       ├── HouseRankingWidget
-│   │       ├── InventoryWidget
-│   │       ├── LocationActionBar
-│   │       └── MemberListWidget
-│   │
-│   └── resources/
-│       ├── resources.qrc
-│       ├── data/diagon_alley.json       # 对角巷双语剧情内容包
-│       ├── story/chapters/               # 原生 v2 章节（通往霍格沃茨）
-│       ├── story/schemas/                # Agent 可读取的内容包 v2 契约
-│       └── qss/dark_wood.qss           # 墨绿炭黑主题（Quiet Library Theme）
-│
-├── docs/
-│   ├── AI_CONFIGURATION.md             # DeepSeek 本地安全配置说明
-│   ├── CONTENT_PACKS.md                 # 剧情内容包格式与扩展边界
-│   └── STORY_ENGINE.md                  # 通用引擎、白名单与事务边界
-│
-├── tests/                              # 单元测试
-│   ├── application/
-│   │   └── DiagonAlleyRuntimeTest.cpp  # 内容包、解析、记忆与采购闭环
-│   ├── story/
-│   │   ├── StoryEngineTest.cpp          # 通用加载、校验、执行与安全拒绝
-│   │   ├── StoryRuntimeServiceTest.cpp   # 提交边界、自由输入与中央叙事信号
-│   │   ├── StoryPersistenceServiceTest.cpp # 多表事务、恢复、并发版本与回滚
-│   │   ├── DiagonAlleyParityTest.cpp    # 新旧完整游玩结果等价性
-│   │   ├── StoryCampaignTest.cpp        # 从对角巷到分院结束的完整主线闭环
-│   │   └── SortingCeremonyTest.cpp      # 四学院、NPC 记忆与完成态恢复
-│   └── database/
-│       ├── DatabaseSmokeTest.cpp       # 冒烟测试（无需数据库）
-│       └── MySqlIntegrationTest.cpp    # MySQL 集成测试
-│
-└── README.md
+```sh
+ctest --test-dir build -C Debug -R 'ArcanePlayableBaselineTest|ArcaneCampusWireTest|ArcaneCampusLocalSaveTest|ArcaneOpenWorldNpcTest|ArcaneCharacterProfileWidgetTest' --output-on-failure
 ```
 
----
+- `ArcaneCampusWireTest`：通过真实 TCP 回环连接验证时代／场景隔离、跨场景送信、消息边界和重连。
+- `ArcanePlayableBaselineTest`：从新档跑过入学、三种课堂经历、第二周查案和两种结局，在独立进程中核实已保存的事件版本、证据、地点和角色状态。
+- `ArcaneCampusLocalSaveTest`：使用临时 SQLite 文件验证剧情购买、故障注入回滚、角色能力和借阅册结果恢复。
+- `ArcaneOpenWorldNpcTest` 和 `ArcaneCharacterProfileWidgetTest`：验证人物包校验、交流记忆、自定义角色和档案展示。
 
-## 📊 当前进度 / Progress
+## 版本方向 / Roadmap
 
-### ✅ 已完成 / Completed
+目标是一段从入学到第二周结算、能独玩也能邀请朋友玩的完整校园短篇。多人先只共享一件协作事件，个人剧情和背包仍以自己的本地存档为准。工程上用同一套协议测试验证 Qt 与未来的原生 Linux 服务，数据与 Linux 性能结论以可复现实验为准。[阶段任务与验收标准](docs/FIRST_TERM_WEEKS_1_5.md#v1-试玩范围与后端交付顺序)
 
-- [x] UDP Chatroom Demo
-- [x] Thread Pool
-- [x] Producer-Consumer Architecture
-- [x] Modular Project Structure
-- [x] **MySQL Integration** (真实驱动 + 连接池 + 10 个 DAO)
-- [x] **Qt Desktop Client** (UI 完整 + 暗色魔法主题)
-- [x] **真实登录系统** (数据库验证用户名+学院)
-- [x] **背包系统** (真实数据库 CRUD)
-- [x] **活点地图** (道具校验 + 在线玩家位置查询)
-- [x] **任务系统** (任务列表 + 进度更新)
-- [x] **聊天持久化** (MessageDAO 写入)
-- [x] **AI NPC 系统** (DeepSeek API 集成)
-- [x] **新生对角巷闭环** (魔杖、四店采购、金币与背包)
-- [x] **剧情断点续玩** (章节、场景、采购状态、魔杖与 NPC 记忆)
-- [x] **自由行动解析** (中英文自然输入 → 确定性剧情动作)
-- [x] **数据驱动内容包** (剧情文案与配置从 JSON 加载)
-- [x] **通用剧情引擎第一阶段** (类型、加载、校验、StoryDelta、v4 事务基础)
-- [x] **通用叙事输出** (场景、旁白、NPC、玩家行动、系统、选项与完成事件)
-- [x] **剧情运行桥** (StoryRuntimeService 提交成功后再驱动中央叙事框)
-- [x] **剧情事务与恢复** (金币、背包、NPC 记忆、章节状态和事件日志原子提交)
-- [x] **零配置本地存档** (首次启动自动初始化 SQLite，新生剧情和人物记忆可重启继续)
-- [x] **入学多章节闭环** (对角巷 → 国王十字 → 九又四分之三站台 → 特快列车 → 霍格莫德)
-- [x] **完整新生序章主流程** (角色创建 → 对角巷 → 入学旅程 → 分院 → 自主探索交接)
+长期目标是让创作者提供世界观、规则与人物设定，产出可验证、可运行的 RPG 内容包。先用魔法校园把格式和规则跑通，再扩展生成工具。[内容包说明](docs/CONTENT_PACKS.md)
 
-### 🚧 进行中 / In Progress
-
-- [ ] TCP Persistent Connection (ClientCommandRouter 已预留)
-- [ ] Epoll-based High Concurrency Refactor
-
-### 📋 规划中 / Planned
-
-- [ ] TaleState 开放世界运行时适配（权威状态快照、行动协议与叙事回传）
-- [ ] Redis Integration（缓存层）
-- [ ] Room System 完整实现（CampusService 接 RoomDAO）
-- [ ] Friend System 完整实现（SocialService 接 FriendDAO）
-- [ ] Achievement System
-- [ ] Persistent world data storage（聊天历史归档）
-
----
-
-## 🚀 快速开始 / Quick Start
-
-### 环境要求 / Prerequisites
-
-| 依赖 | 版本 |
-|------|------|
-| CMake | 3.20+ |
-| Qt6 | 6.5+ (Core、Widgets、Network、Sql 组件及 SQLite 插件) |
-| MySQL / MySQL C API | 仅使用 MySQL 开发配置时需要 |
-| 编译器 | MSVC 2022 / MinGW / GCC 11+ |
-| C++ 标准 | C++20 |
-
-### 1️⃣ 构建项目 / Build
-
-```bash
-mkdir build && cd build
-cmake .. -G "MinGW Makefiles"   # 或者 "Visual Studio 17 2022"
-cmake --build .
-```
-
-### 2️⃣ 运行 / Run
-
-首次启动会在系统的应用数据目录自动创建 `campus.sqlite`，包含所需房间、物品和剧情存档表；之后的选择和角色状态会自动保存。无需安装或配置 MySQL。Qt Creator 操作见 [本地试玩指南](docs/PLAY_LOCAL_QT_CREATOR.md)。
-
-```bash
-./HogwartsOnline.exe           # Windows
-./HogwartsOnline               # Linux
-```
-
-已有 MySQL 开发环境可继续使用 [数据库配置模板](database/config/database.ini.example) 与 `database/scripts/import_mysql.ps1`。设置 `ARCANE_DB_CONFIG`，或在运行目录放置 `database.ini`，客户端就会使用该数据库；若连接失败，会明确提示，不会悄悄切换到另一份空存档。
-
----
-
-## 🧪 测试 / Testing
-
-```bash
-cd build
-ctest --output-on-failure
-```
-
-测试类型：
-- **DatabaseSmokeTest** — 冒烟测试，无需数据库
-- **MySqlIntegrationTest** — MySQL 集成测试（需先初始化数据库）
-- **StoryEngineTest** — 通用条件、效果、叙事事件与安全拒绝
-- **StoryRuntimeServiceTest** — 提交后发布与中央叙事框信号
-- **StoryPersistenceServiceTest** — 完整恢复、多表原子提交、并发版本拒绝与失败回滚
-- **DiagonAlleyParityTest** — 新旧对角巷完整游玩结果等价性
-- **StoryCampaignTest** — 跨章节切换、NPC 记忆、分院与自主探索交接的完整主线
-- **SortingCeremonyTest** — 四学院结果、NPC 记忆、中途及完成态恢复
-
----
-
-## 🧪 测试账号 / Test Accounts
-
-种子数据中包含以下测试用户：
-
-| 用户名 | 学院 | 说明 |
-|--------|------|------|
-| `raven_test` | Ravenclaw | 拥有活点地图道具，可测试 Marauder's Map |
-| `gryffin_test` | Gryffindor | - |
-| `slyther_test` | Slytherin | - |
-
----
-
-## 🎯 项目目标 / Goals
-
-- Practice modern C++ backend engineering and Linux network programming.
-- Explore high-concurrency server design patterns (Epoll + Reactor planned).
-- Build a long-term portfolio project demonstrating system architecture skills.
-- Accumulate experience in database engineering, connection pooling, and desktop application development.
-
----
-
-## 👤 作者 / Author
-
-CS Student · Backend & Systems Enthusiast
-
-Currently learning and experimenting with:
-
-* Modern C++ / C++20
-* Linux Network Programming
-* Concurrency & Server Architecture
-* Database Fundamentals
-* Qt Desktop Development
-
-Mostly learning by building small projects and messing around with ideas I find interesting.
-
----
-
-## 📄 License
-
-MIT License — See [LICENSE](./LICENSE) for details.
-
-> Fan Project · Non-commercial use only.
-> Harry Potter © J.K. Rowling / Warner Bros.
+本项目是非商业同人作品。Harry Potter 相关原著与角色权利归其权利人所有。

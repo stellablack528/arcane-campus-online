@@ -11,8 +11,7 @@
 #include "ui/EnrollmentDialog.h"
 #include "ui/I18n.hpp"
 #include "application/controller/CampusController.hpp"
-#include "network/CampusWireClient.hpp"
-#include "network/CampusWireServer.hpp"
+#include "network/CampusOnlineSession.hpp"
 
 #include "DBConnection.hpp"
 #include "DatabaseConfigLoader.hpp"
@@ -159,40 +158,14 @@ int main(int argc, char *argv[])
         loginWindow->deleteLater();
     });
 
-    // The first local client hosts the small campus session automatically.
-    // Other local clients connect to it; a dedicated server can still own the port.
-    const QString liveHost = qEnvironmentVariable("ARCANE_SERVER_HOST", "127.0.0.1");
-    bool validLivePort = false;
-    const quint16 livePort = qEnvironmentVariable("ARCANE_SERVER_PORT", "8888")
-                                 .toUShort(&validLivePort);
-    const bool localLiveHost = liveHost == QLatin1String("127.0.0.1")
-        || liveHost == QLatin1String("localhost") || liveHost == QLatin1String("::1");
-    auto* localLiveServer = new arcane::network::CampusWireServer(&app);
-    const auto ensureLocalLiveServer = [localLiveServer, localLiveHost, liveHost,
-                                        port = validLivePort ? livePort : quint16{8888}] {
-        if (localLiveHost && localLiveServer->port() == 0)
-            (void)localLiveServer->listen(
-                liveHost == QLatin1String("::1") ? QHostAddress::LocalHostIPv6
-                                                   : QHostAddress::LocalHost,
-                port);
-    };
-    ensureLocalLiveServer();
-
-    auto* liveClient = new arcane::network::CampusWireClient(&app);
-    auto liveName = std::make_shared<QString>();
-    auto freeExploring = std::make_shared<bool>(false);
-    QObject::connect(liveClient, &arcane::network::CampusWireClient::connectionAttempting,
-                     &app, ensureLocalLiveServer);
+    auto* liveClient = new arcane::network::CampusOnlineSession(&app);
     QObject::connect(campusController, &arcane::application::controller::CampusController::worldEraChanged,
-                     liveClient, &arcane::network::CampusWireClient::setEra);
+                     liveClient, &arcane::network::CampusOnlineSession::setWorld);
     QObject::connect(campusController, &arcane::application::controller::CampusController::loginAccepted,
-                     &app, [liveName](const QString& name, const QString&) { *liveName = name; });
-    QObject::connect(campusController, &arcane::application::controller::CampusController::playerLocationChanged,
-                     &app, [liveClient, liveName, freeExploring](const QString& location, const QString& state) {
-        if (state == QLatin1String("Free exploration")) *freeExploring = true;
-        if (*freeExploring) liveClient->join(*liveName, location);
-    });
-    QObject::connect(liveClient, &arcane::network::CampusWireClient::messageReceived,
+                     liveClient, &arcane::network::CampusOnlineSession::setIdentity);
+    QObject::connect(campusController, &arcane::application::controller::CampusController::onlineSceneChanged,
+                     liveClient, &arcane::network::CampusOnlineSession::setPublicScene);
+    QObject::connect(liveClient, &arcane::network::CampusOnlineSession::messageReceived,
                      mainWindow, &MainWindow::appendCampusMessage);
     QObject::connect(mainWindow, &MainWindow::sendChatRequested,
                      campusController, [campusController, liveClient](const QString& channel, const QString& text) {
@@ -202,13 +175,18 @@ int main(int argc, char *argv[])
                 liveClient->owl(parts.first(), text.mid(5 + parts.first().size() + 1));
             return;
         }
+        if (!campusController->hasActiveStory() && arcane::application::character::libraryLedgerCommand(text)) {
+            campusController->handleChat(channel, text);
+            return;
+        }
         const bool locationChannel = channel == QLatin1String("Location") || channel == QStringLiteral("地点");
+        if ((locationChannel || text.startsWith(QStringLiteral("/case "), Qt::CaseInsensitive))
+            && campusController->tryHandleInvestigationInput(text)) return;
         const bool explicitNpc = text.compare(QStringLiteral("/npc"), Qt::CaseInsensitive) == 0
             || text.startsWith(QStringLiteral("/npc "), Qt::CaseInsensitive);
         if ((explicitNpc || (locationChannel && !campusController->hasActiveStory()))
             && campusController->tryHandleNpcInput(text)) return;
-        if (liveClient->connected() && !campusController->hasActiveStory()
-            && locationChannel) {
+        if (liveClient->connected() && !campusController->hasActiveStory() && locationChannel) {
             if (text == QLatin1String("去图书馆") || text == QLatin1String("去礼堂")
                 || text == QLatin1String("去庭院") || text.startsWith(QLatin1String("go to "))
                 || text.contains(QStringLiteral("翻页")) || text.contains(QStringLiteral("罗温"))
@@ -293,6 +271,8 @@ int main(int argc, char *argv[])
                      mainWindow, &MainWindow::setInputHint);
     QObject::connect(campusController, &arcane::application::controller::CampusController::choicesPresented,
                      mainWindow, &MainWindow::presentChoices);
+    QObject::connect(campusController, &arcane::application::controller::CampusController::characterProfileChanged,
+                     mainWindow, &MainWindow::setCharacterProfile);
     QObject::connect(campusController, &arcane::application::controller::CampusController::termProgressChanged,
                      mainWindow, &MainWindow::updateTermProgress);
     QObject::connect(campusController, &arcane::application::controller::CampusController::worldEraChanged,

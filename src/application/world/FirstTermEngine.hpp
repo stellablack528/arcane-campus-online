@@ -1,14 +1,27 @@
 #pragma once
 
 #include <array>
+#include <optional>
 #include <string>
-
-namespace storyforge { struct StoryPackage; }
 
 namespace arcane::application::world {
 
 enum class TermAction { Eat, Attend, Explore, Rest, Skip, EnterForest, ForestCareful, ForestDeep, ForestRetreat, Recover,
-                        AccidentCast, AccidentHelp, AccidentIgnore };
+                        AccidentCast, AccidentHelp, AccidentIgnore, CatchLibraryLedger, AskAboutLibraryLedger };
+
+enum class LibraryLedgerOutcome { Unresolved, Levitation, Help };
+enum class CopperBirdEnding { Open, PublicCorrection, PrivateReport };
+
+struct CopperBirdProgress {
+    bool registry = false;
+    bool witness = false;
+    bool compared = false;
+    CopperBirdEnding ending = CopperBirdEnding::Open;
+    bool witnessFollowup = false;
+    std::string edition;
+
+    bool operator==(const CopperBirdProgress&) const = default;
+};
 
 struct FirstTermState {
     int day = 1;                 // 1..35, five seven-day weeks
@@ -28,12 +41,25 @@ struct FirstTermState {
     bool clueFound = false;
     bool followupSeen = false;
     bool clueShared = false;
+    std::string explorationScene; // Empty for older saves; fall back to the chapter's exit scene.
+    LibraryLedgerOutcome libraryLedger = LibraryLedgerOutcome::Unresolved;
+    CopperBirdProgress copperBird;
 };
 
 struct TermOutcome {
     bool accepted = false;
     FirstTermState next;
     std::string narration;
+};
+
+class TermStory {
+public:
+    virtual ~TermStory() = default;
+    [[nodiscard]] virtual bool hasClassroomAccident(const FirstTermState& state) const = 0;
+    [[nodiscard]] virtual TermOutcome resolveAccident(const FirstTermState& state, TermAction action) const = 0;
+    [[nodiscard]] virtual std::optional<TermOutcome> resolveForest(const FirstTermState& state, TermAction action) const = 0;
+    [[nodiscard]] virtual std::string explore(FirstTermState& next, const std::string& location) const = 0;
+    [[nodiscard]] virtual std::string onNewDay(const FirstTermState& next) const = 0;
 };
 
 class FirstTermEngine final {
@@ -46,7 +72,7 @@ public:
     [[nodiscard]] static const char* phaseName(const FirstTermState& state) noexcept;
     [[nodiscard]] static TermOutcome apply(const FirstTermState& state, TermAction action,
                                            const std::string& locationId,
-                                           const storyforge::StoryPackage* eraPackage = nullptr);
+                                           const TermStory* story = nullptr);
 };
 
 } // namespace arcane::application::world

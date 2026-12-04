@@ -1,3 +1,4 @@
+#include "network/CampusOnlineSession.hpp"
 #include "network/CampusWireClient.hpp"
 #include "network/CampusWireProtocol.hpp"
 #include "network/CampusWireServer.hpp"
@@ -134,5 +135,28 @@ int main(int argc, char* argv[])
     if (!check(waitFor([&] { return bob.messages.contains("after-reconnect"); })
                && !waitFor([&] { return otherBob.messages.contains("after-reconnect"); }, 100),
                "reconnect uses the latest offline scene and preserves era isolation")) return 1;
+
+    arcane::network::CampusOnlineSession session;
+    session.setWorld(QStringLiteral("new-academy"));
+    session.setIdentity(QStringLiteral("Alice"));
+    session.setPublicScene({});
+    Player observer("Observer", "new-academy", "observatory_2");
+    Player isolated("Observer", "another-academy", "observatory_2");
+    if (!check(waitFor([&] { return observer.client.connected() && isolated.client.connected(); })
+               && !session.connected(), "portable world ids can use the service; story mode waits to join")) return 1;
+    session.setPublicScene(QStringLiteral("observatory_2"));
+    if (!check(waitFor([&] { return session.connected(); }), "free exploration joins the correct custom world")) return 1;
+    session.say(QStringLiteral("custom-world-chat"));
+    if (!check(waitFor([&] { return observer.messages.contains("custom-world-chat"); })
+               && !waitFor([&] { return isolated.messages.contains("custom-world-chat"); }, 100),
+               "chat stays inside the declared world and scene")) return 1;
+    session.setPublicScene({});
+    if (!check(waitFor([&] { return observer.messages.contains(QStringLiteral("离开了当前场景。")); })
+               && !session.connected(), "entering a solo chapter clears the public room immediately")) return 1;
+    session.setPublicScene(QStringLiteral("observatory_2"));
+    if (!check(waitFor([&] { return session.connected(); }), "returning to exploration restores presence")) return 1;
+    session.setIdentity(QStringLiteral("New Student"));
+    if (!check(!waitFor([&] { return session.connected(); }, 100),
+               "a new identity must unlock exploration before joining")) return 1;
     return 0;
 }

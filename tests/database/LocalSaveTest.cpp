@@ -5,6 +5,8 @@
 #include "StoryDAO.hpp"
 #include "UserDAO.hpp"
 #include "application/diagon_alley/DiagonAlleyCatalog.hpp"
+#include "application/character/CharacterProfile.hpp"
+#include "application/world/FirstTermStore.hpp"
 #include "application/service/SessionService.hpp"
 #include "application/story/StoryContentLoader.hpp"
 #include "application/story/StoryRuntimeService.hpp"
@@ -19,6 +21,8 @@
 
 namespace database = arcane::database;
 namespace story = arcane::application::story;
+namespace player = arcane::application::character;
+namespace world = arcane::application::world;
 
 int main(int argc, char *argv[]) {
     QCoreApplication app(argc, argv);
@@ -86,6 +90,18 @@ int main(int argc, char *argv[]) {
         wand.colorTone = "brown";
         if (!progress.upsertWand(wand) || !progress.markWandClaimed(characterId))
             return 8;
+        player::ProfileReader profileReader(connection);
+        world::FirstTermState term;
+        term.eraId = "parents";
+        term.explorationScene = "library";
+        const auto library = QStringLiteral("library");
+        const auto beforeClass = profileReader.load(characterId, term);
+        if (!beforeClass || beforeClass->name != QLatin1String("Local First Year")
+            || !beforeClass->wand || !beforeClass->wand->claimed || beforeClass->knowsLevitation()
+            || player::resolveLibraryLedger(term, library, beforeClass->knowsLevitation(), world::TermAction::CatchLibraryLedger)) return 21;
+        const auto help = player::resolveLibraryLedger(term, library, false, world::TermAction::AskAboutLibraryLedger);
+        if (!help || help->libraryLedger != world::LibraryLedgerOutcome::Help || help->phase != term.phase
+            || help->reputation != term.reputation || help->subjects != term.subjects) return 22;
         if (!progress.upsertStoryState(
                 {characterId, "prologue", "diagon_alley", "diagon_alley_arrival", ""}))
             return 9;
@@ -105,6 +121,21 @@ int main(int argc, char *argv[]) {
                 {std::to_string(characterId),
                  R"({"flags":["levitation_mastered","main_story_complete","open_world_handoff_ready"]})"}))
             return 11;
+        const auto afterClass = profileReader.load(characterId, term);
+        if (!afterClass || !afterClass->knowsLevitation()
+            || !afterClass->completedChapters.contains(QStringLiteral("first_charms_lesson"))) return 23;
+        if (player::checkLibraryLedger(term, QStringLiteral("great_hall"), true, world::TermAction::CatchLibraryLedger)
+                != player::LedgerDecision::NotHere
+            || player::libraryLedgerCommand(QStringLiteral("Cast Levitation on the ledger")) != world::TermAction::CatchLibraryLedger
+            || player::libraryLedgerCommand(QStringLiteral("请同学帮忙接住借阅册")) != world::TermAction::AskAboutLibraryLedger
+            || player::libraryLedgerCommand(QStringLiteral("你看过那本借阅册吗？"))) return 24;
+        auto busy = term;
+        busy.critical = true;
+        if (player::resolveLibraryLedger(busy, library, true, world::TermAction::CatchLibraryLedger)) return 25;
+        const auto cast = player::resolveLibraryLedger(term, library, true, world::TermAction::CatchLibraryLedger);
+        if (!cast || cast->libraryLedger != world::LibraryLedgerOutcome::Levitation
+            || player::resolveLibraryLedger(*cast, library, true, world::TermAction::AskAboutLibraryLedger)
+            || !world::FirstTermStore(connection).save(characterId, *cast)) return 26;
 
         story::persistence::StoryPersistenceService persistence(connection);
         const auto alleyRestored = persistence.load(alleyChapter, characterId);
@@ -119,11 +150,29 @@ int main(int argc, char *argv[]) {
             return persistence.commit(definition, state, result, commitError);
         });
         if (!alleyRuntime.start(alleyChapter, alleyRestored.state) ||
-            !alleyRuntime.submitAction(QStringLiteral("enter_flourish_and_blotts")) ||
-            !alleyRuntime.submitAction(QStringLiteral("buy_first_year_books"))) {
+            !alleyRuntime.submitAction(QStringLiteral("enter_flourish_and_blotts"))) {
             std::cerr << connection->lastError() << '\n';
             return 20;
         }
+        // Fail the final write of a real SQLite transaction, after inventory, gold and chapter updates.
+        if (!connection->execute(
+                "CREATE TEMP TRIGGER reject_book_purchase BEFORE INSERT ON story_event_log "
+                "WHEN NEW.action_id = 'buy_first_year_books' "
+                "BEGIN SELECT RAISE(ABORT, 'injected purchase log failure'); END")) return 28;
+        const auto beforePurchase = *alleyRuntime.state();
+        QString purchaseError;
+        QObject::connect(&alleyRuntime, &story::StoryRuntimeService::runtimeError, &alleyRuntime,
+                         [&](const QString& message) { purchaseError = message; });
+        if (alleyRuntime.submitAction(QStringLiteral("buy_first_year_books"))
+            || !purchaseError.contains(QStringLiteral("injected purchase log failure"))) return 29;
+        const auto rolledBack = persistence.load(alleyChapter, characterId);
+        if (!rolledBack.success || rolledBack.state.gold != beforePurchase.gold
+            || rolledBack.state.inventory != beforePurchase.inventory
+            || rolledBack.state.flags != beforePurchase.flags
+            || rolledBack.state.revision != beforePurchase.revision
+            || alleyRuntime.state()->revision != beforePurchase.revision) return 30;
+        if (!connection->execute("DROP TRIGGER reject_book_purchase")
+            || !alleyRuntime.submitAction(QStringLiteral("buy_first_year_books"))) return 31;
         alleyRuntime.stop();
 
         const auto restored = persistence.load(chapter, characterId);
@@ -153,6 +202,11 @@ int main(int argc, char *argv[]) {
     auto reopened = database::LocalSaveBootstrap::open(path, &error);
     if (!reopened)
         return 15;
+    const auto loadedTerm = world::FirstTermStore(reopened).load(characterId);
+    const auto loadedProfile = player::ProfileReader(reopened).load(characterId, loadedTerm);
+    if (!loadedProfile || !loadedProfile->knowsLevitation() || !loadedProfile->term
+        || loadedProfile->term->eraId != "parents" || loadedProfile->term->explorationScene != "library"
+        || loadedProfile->term->libraryLedger != world::LibraryLedgerOutcome::Levitation) return 27;
     arcane::application::service::SessionService resumedSession(
         std::make_shared<database::UserDAO>(reopened),
         std::make_shared<database::CharacterDAO>(reopened),
@@ -177,6 +231,6 @@ int main(int argc, char *argv[]) {
         !events || events->rows.size() < 6 || !latest || latest->chapterId != "turning_pages")
         return 16;
     std::cout << "PASS: automatic local schema, character, wand, Diagon Alley purchase, "
-                 "story transaction and restart\n";
+                 "story transaction, learned ability, library choices and restart\n";
     return 0;
 }

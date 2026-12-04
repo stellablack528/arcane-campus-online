@@ -12,6 +12,9 @@
         <file>story/worlds/parents.json</file>
         <file>story/worlds/harry.json</file>
         <file>story/worlds/riddle.json</file>
+        <file>story/worlds/investigation_bindings.json</file>
+        <file>story/investigations/copper_bird.json</file>
+        <file>story/investigations/copper_bird_text.json</file>
         <file>story/worlds/npcs/riddle.json</file>
         <file>story/worlds/npcs/harry.json</file>
         <file>story/worlds/npcs/parents.json</file>

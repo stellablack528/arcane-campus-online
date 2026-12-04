@@ -1,6 +1,7 @@
 #pragma once
 
 #include "application/vo/CampusVO.hpp"
+#include "application/character/CharacterProfile.hpp"
 
 #include <QMainWindow>
 #include <QMap>
@@ -11,6 +12,7 @@
 
 class CampusTimeWidget;
 class CharacterStatusWidget;
+class CharacterProfileWidget;
 class ChatEventWidget;
 class CourseScheduleWidget;
 class HouseRankingWidget;
@@ -33,6 +35,7 @@ public:
 public slots:
     void setPlayerIdentity(const QString &studentName, const QString &houseName);
     void setWorldEra(const QString &eraId);
+    void setCharacterProfile(const std::optional<arcane::application::character::Profile>& profile);
     void setSceneNpcs(const QMap<QString, QString>& present, const QStringList& replacedLegacyIds);
     void appendCampusMessage(const QString &channel, const QString &speaker, const QString &text);
     void updatePlayerLocation(const QString &location, const QString &state);
@@ -93,6 +96,7 @@ private:
 
     ChatEventWidget *m_chatEvents = nullptr;
     CharacterStatusWidget *m_characterStatus = nullptr;
+    CharacterProfileWidget *m_characterProfile = nullptr;
     InventoryWidget *m_inventory = nullptr;
     CourseScheduleWidget *m_courses = nullptr;
     CampusTimeWidget *m_campusTime = nullptr;

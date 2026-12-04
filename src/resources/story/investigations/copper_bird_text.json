@@ -1,0 +1,184 @@
+{
+  "actions": [
+    {
+      "key": "register",
+      "scene": "library",
+      "zh": "翻查借阅登记",
+      "en": "Inspect the loan register",
+      "aliases": [
+        "查登记",
+        "调查借阅登记",
+        "inspect register"
+      ]
+    },
+    {
+      "key": "stub",
+      "scene": "library",
+      "zh": "核对借阅册里的存根",
+      "en": "Check the slip from the ledger",
+      "aliases": [
+        "核对存根",
+        "查借阅条",
+        "check slip"
+      ]
+    },
+    {
+      "key": "wing",
+      "scene": "charms",
+      "zh": "查看铜鸟翅膀内侧",
+      "en": "Inspect the copper bird's wing",
+      "aliases": [
+        "查翅膀",
+        "查看铜鸟",
+        "inspect wing"
+      ]
+    },
+    {
+      "key": "rowan",
+      "scene": "hall",
+      "zh": "问{{witness}}那天看见了什么",
+      "en": "Ask {{witness}} what happened in class",
+      "aliases": [
+        "问{{witness}}铜鸟",
+        "找{{witness}}问铜鸟",
+        "ask rowan"
+      ]
+    },
+    {
+      "key": "compare",
+      "scene": "hall",
+      "zh": "在长桌摊开两条线索",
+      "en": "Compare both clues at the long table",
+      "aliases": [
+        "比对线索",
+        "比对证据",
+        "compare clues"
+      ]
+    },
+    {
+      "key": "public",
+      "scene": "library",
+      "zh": "请图书馆公开更正登记",
+      "en": "Post a public correction",
+      "aliases": [
+        "公开更正",
+        "公开公布",
+        "public correction"
+      ]
+    },
+    {
+      "key": "private",
+      "scene": "charms",
+      "zh": "把证据私下交给{{professor}}",
+      "en": "Report to {{professor}} privately",
+      "aliases": [
+        "私下报告",
+        "私下交给教授",
+        "private report"
+      ]
+    },
+    {
+      "key": "followup",
+      "scene": "hall",
+      "zh": "和{{witness}}聊聊调查之后的事",
+      "en": "Ask {{witness}} what happened after the inquiry",
+      "aliases": [
+        "找{{witness}}聊后续",
+        "{{witness}}后续",
+        "ask rowan afterward"
+      ]
+    },
+    {
+      "key": "notice",
+      "scene": "library",
+      "zh": "查看借阅台的现行记录",
+      "en": "Read the current notice at the loan desk",
+      "aliases": [
+        "看更正告示",
+        "查看告示",
+        "read correction"
+      ]
+    },
+    {
+      "key": "cabinet",
+      "scene": "charms",
+      "zh": "查看教室的器材柜",
+      "en": "Inspect the classroom equipment cabinet",
+      "aliases": [
+        "看检修柜",
+        "检查器材柜",
+        "inspect repair cabinet"
+      ]
+    }
+  ],
+  "narration": {
+    "register": {
+      "zh": "管理员把复写簿转给你看。出借栏写着「教学铜鸟 {{expected}} 号，完好」，附有图样：左翼内侧是圆印。{{packet}}已装在同一只纸袋里，管理员说可以拿到礼堂的长桌上细看。",
+      "en": "The librarian shows you the carbon copy. It reads ‘Training bird {{expected}}, intact,’ with a circle stamped inside the left wing. The librarian put {{packet}} in a paper envelope. They can be inspected at the long table in the hall."
+    },
+    "stub": {
+      "zh": "你把先前发现的复写联摊开。左翼圆印的简图旁，借出编号是 {{expected}} 号。存根盖着馆章，可以作为应出借铜鸟的凭据。管理员又借给你{{packet}}。",
+      "en": "The carbon slip shows bird {{expected}} beside a drawing of the circle inside its left wing. The library stamp authenticates it. The librarian also lends you {{packet}}."
+    },
+    "wing.cast": {
+      "zh": "{{professor}}掀开绒布：「你托住它时，蓝火是从左翼冒出来的。」你转动铜鸟，找到左翼内侧的三角印。检修册标明那是有故障的 {{actual}} 号。",
+      "en": "{{professor}} lifts the cloth. ‘When you caught it, the blue sparks came from the left wing.’ You turn the bird and find a triangle. The repair list identifies it as faulty bird {{actual}}."
+    },
+    "wing.other": {
+      "zh": "{{professor}}把事后封存的铜鸟摆到灯下。左翼内侧有一枚三角印。旁边的检修册标明，带三角印的是待修的 {{actual}} 号。",
+      "en": "{{professor}} sets the bird recovered after class under a lamp. A triangle is stamped inside its left wing. The repair list identifies the triangle as bird {{actual}}, awaiting repair."
+    },
+    "rowan.cast": {
+      "zh": "{{witness}}让出一点座位：「你用漂浮咒把它托住的时候，我从下面看到了三角印。我后来去看了检修清单，那是 {{actual}} 号。你当时顾着让它稳住，难怪没看见。」",
+      "en": "{{witness}} makes room on the bench. ‘When you levitated it, I saw a triangle from below. I checked the repair list afterward. It was number {{actual}}. You were busy keeping it steady.’"
+    },
+    "rowan.help": {
+      "zh": "{{witness}}压低声音：「你喊大家让开那会儿，我在窗边看到了左翼的三角印。后来我看过检修清单，是 {{actual}} 号。我当时只顾着退开，没来得及说。」",
+      "en": "{{witness}} lowers their voice. ‘When you warned everyone back, I saw a triangle on its left wing. The repair list says it was number {{actual}}. I was getting out of the way and never got to tell you.’"
+    },
+    "rowan.missed": {
+      "zh": "{{witness}}把一张课堂座位草图展开：「你没来那天，我坐在这儿。铜鸟擦过窗台，我看清了左翼的三角印。后来我问过教授，那是待修的 {{actual}} 号。」",
+      "en": "{{witness}} unfolds a sketch of the classroom. ‘You were away that day. I was sitting here when it skimmed the windowsill. I saw the triangle on its left wing. {{professor}} later told me it was number {{actual}}, the one awaiting repair.’"
+    },
+    "rowan.other": {
+      "zh": "{{witness}}从课本里抽出一张速写：「我记下了那只鸟的左翼，里面有三角印。我后来查过，是检修清单上的 {{actual}} 号。」",
+      "en": "{{witness}} pulls a sketch out of a book. ‘I drew the left wing. It had a triangle inside it. I checked afterward. It was number {{actual}} on the repair list.’"
+    },
+    "compare": {
+      "zh": "登记证明应当出借带圆印的 {{expected}} 号，左翼的三角印证明实际送来的是待修的 {{actual}} 号。{{deduction}}你还没有证据指认责任人。可以请图书馆公开更正登记，也可以把证据私下交给{{professor}}。",
+      "en": "The record calls for bird {{expected}}, stamped with a circle. The triangle identifies the faulty bird {{actual}} as the one in class. {{deduction}} There is no evidence of who made the error. You can correct the public register or give the evidence to {{professor}} in private."
+    },
+    "public": {
+      "zh": "管理员在借阅台贴出更正：「该日实发 {{actual}} 号，待修，已停止借出。请按左翼铸印核对编号。」她没有写任何学生的名字。围过来的同学现在都能查到更正，她请大家把未经核实的传言划掉。",
+      "en": "The librarian posts a correction at the desk: ‘Bird {{actual}} was issued that day. It is out of service pending repair. Check the stamp inside the left wing.’ She leaves students’ names off the notice. Anyone can now check the correction, and she asks bystanders to cross out the unconfirmed rumours."
+    },
+    "private": {
+      "zh": "{{professor}}把 {{actual}} 号锁进检修柜，给每个提箱添上永久编号，并要求领用前复核器材状态。他把报告封起：「公示簿暂时保留原样。我会把查证结果交给负责器材的人，也会保守证人的身份。」",
+      "en": "{{professor}} locks bird {{actual}} in the repair cabinet and orders permanent numbers for the cases and a condition check before equipment leaves. He seals your report. ‘The public register will stand as it is. The staff who handle the equipment will get the findings, and I’ll protect the witness’s identity.’"
+    },
+    "followup.public": {
+      "zh": "{{witness}}把围成一团的同学指向借阅台：「真相在那里，谁都能去看。」等他们走后，{{witness}}转向你：「谢谢你让他们看证据，也没让他们追问是谁第一个看见印记的。」",
+      "en": "{{witness}} points a cluster of students toward the loan desk. ‘It's there. Anyone can read it.’ Once they leave, {{witness}} turns back to you. ‘Thanks for giving them evidence without making them ask who saw the mark first.’"
+    },
+    "followup.private": {
+      "zh": "{{witness}}等长桌另一端的同学离开才开口：「我看见 {{actual}} 号已经进了检修柜。谢谢你把话交给教授。有人还在猜，但我不用在全校面前讲那天的事。」",
+      "en": "{{witness}} waits for the other end of the bench to clear. ‘I saw number {{actual}} go into the repair cabinet. Thanks for taking it to {{professor}}. People are still guessing, but I don’t have to tell the whole school what I saw.’"
+    },
+    "notice.public": {
+      "zh": "借阅台的更正仍在。两名学生拿它核对传言，有人把「有人给铜鸟施恶咒」划掉，改成了「{{actual}} 号误发」。",
+      "en": "The correction is still at the desk. Two students use it to check a rumour, and one crosses out ‘someone hexed the bird’ and writes ‘bird {{actual}} issued by mistake.’"
+    },
+    "notice.private": {
+      "zh": "借阅台没有张贴案情，原登记仍是「{{expected}} 号」。管理员遇到追问只请学生向负责的教授反映。",
+      "en": "There is no notice at the desk, and the original entry still reads ‘{{expected}}.’ The librarian directs questions to the professor responsible."
+    },
+    "cabinet.public": {
+      "zh": "柜门贴着公开更正的副本，{{actual}} 号已经停止借用。现在每名领取器材的学生都要当面核对左翼铸印。",
+      "en": "A copy of the public correction is posted on the cabinet. Bird {{actual}} is out of circulation. Students must now verify the wing stamp when collecting equipment."
+    },
+    "cabinet.private": {
+      "zh": "{{actual}} 号锁在检修柜里。外面的提箱换上了永久编号，报告和证人的身份仍由教授保管。",
+      "en": "Bird {{actual}} is locked in the repair cabinet. The cases outside have permanent numbers now, and the professor still holds the report and the witness’s identity."
+    }
+  }
+}

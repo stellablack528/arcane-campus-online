@@ -16,7 +16,8 @@
 #include "application/world/WorldEvent.hpp"
 #include "application/world/FirstTermEngine.hpp"
 #include "application/world/FirstTermStore.hpp"
-#include "application/world/EraWorldPack.hpp"
+#include "application/world_pack/EraWorldPack.hpp"
+#include "application/character/CharacterProfile.hpp"
 #include "application/open_world/npc/NpcInteraction.hpp"
 #include "application/open_world/npc/CustomNpcStore.hpp"
 
@@ -25,6 +26,7 @@
 #include <QString>
 #include <QVector>
 #include <optional>
+#include <variant>
 
 namespace arcane::core {
 class DeepSeekClient;
@@ -41,6 +43,7 @@ class CampusController final : public QObject {
 
 public:
     explicit CampusController(QObject* parent = nullptr);
+    ~CampusController() override;
 
     // Inject the database-backed DAOs. Safe to call with nullptr to run in demo mode.
     void configureSessionService(std::shared_ptr<arcane::database::UserDAO> userDao,
@@ -64,6 +67,7 @@ public:
     [[nodiscard]] bool startStoryChapter(story::ChapterDefinition chapter);
     [[nodiscard]] bool hasActiveStory() const noexcept;
     [[nodiscard]] bool tryHandleNpcInput(const QString& text);
+    [[nodiscard]] bool tryHandleInvestigationInput(const QString& text);
     // 入学注册：从 EnrollmentDialog 获取请求后直接调用（非信号槽驱动）。
     void handleEnrollment(const dto::EnrollmentRequestDTO& request);
 
@@ -122,6 +126,8 @@ signals:
                              int health, int reputation, const QVector<int>& subjects,
                              int morningSubject, int afternoonSubject);
     void worldEraChanged(const QString& eraId);
+    void onlineSceneChanged(const QString& sceneId);
+    void characterProfileChanged(const std::optional<character::Profile>& profile);
     void sceneNpcsChanged(const QMap<QString, QString>& present, const QStringList& replacedLegacyIds);
 
 private:
@@ -136,10 +142,13 @@ private:
     void enterFreeExplorationMode(bool announce);
     void resumeSavedStory();
     void ensureFirstTerm();
-    void publishFirstTerm();
+    void publishFirstTerm(bool announce = true);
     void refreshSceneNpcs();
     void restoreCustomNpcPack();
     void handleNpcTalk(const open_world::npc::TalkRequest& request);
+    std::optional<character::Profile> refreshCharacterProfile();
+    void handleLibraryLedger(world::TermAction action);
+    void handleInvestigationAction(const QString& id);
 
     std::unique_ptr<service::SessionService> sessionService_;
     std::unique_ptr<service::CampusService> campusService_;
@@ -155,13 +164,14 @@ private:
     std::unique_ptr<service::StoryProgressService> storyProgressService_;
     std::unique_ptr<core::DeepSeekClient> deepSeekClient_;
     std::unique_ptr<world::FirstTermStore> firstTermStore_;
+    std::unique_ptr<character::ProfileReader> profileReader_;
     std::optional<world::FirstTermState> firstTermState_;
     std::shared_ptr<const storyforge::StoryPackage> eraPackage_;
     open_world::npc::Catalog npcCatalog_;
     open_world::npc::Catalog builtInNpcCatalog_;
     std::unique_ptr<open_world::npc::Interaction> npcInteraction_;
     std::unique_ptr<open_world::npc::CustomNpcStore> customNpcStore_;
-    QVector<world::TermAction> termChoices_;
+    QVector<std::variant<world::TermAction, QString>> termChoices_;
     bool freeExplorationActive_ = false;
     QString rememberedEncounterOutcome_;
 };

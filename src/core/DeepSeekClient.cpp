@@ -32,6 +32,7 @@ bool DeepSeekClient::hasApiKey()
 
 QString DeepSeekClient::loadApiKey()
 {
+    if (qEnvironmentVariableIsSet("ARCANE_DISABLE_AI")) return {};
     // Environment configuration is convenient for development and CI, while
     // QSettings supports the in-app settings screen. Neither source is tracked
     // by Git, and the key is read afresh for every request.

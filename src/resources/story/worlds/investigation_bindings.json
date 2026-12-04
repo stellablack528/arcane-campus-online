@@ -1,0 +1,52 @@
+{
+  "locations": {
+    "library": "library",
+    "charms": "charms_classroom",
+    "hall": "great_hall"
+  },
+  "editions": {
+    "classic": {
+      "expected": "7",
+      "actual": "12",
+      "packet": {
+        "zh": "两张松脱的器材签和提箱铆钉的拓印",
+        "en": "the loose tags and rubbings of the carrying cases' rivets"
+      },
+      "deduction": {
+        "zh": "你把两张签条按编号压在提箱拓印上，针孔都对不上。把签条换个位置，孔距却完全吻合。签条从提箱上松脱后被挂反了。",
+        "en": "You lay each tag over the rubbing of its numbered case. Neither set of holes lines up. Swap the tags, and both fit perfectly. The loose tags were hung back on the wrong cases."
+      },
+      "record": {"zh": "查明两张领用签挂反。", "en": "The loan tags were switched."}
+    },
+    "reserve": {
+      "expected": "4",
+      "actual": "9",
+      "packet": {
+        "zh": "备用柜的交接单和检修复写联",
+        "en": "the reserve cabinet's handover sheet and the carbon copy from the repair desk"
+      },
+      "deduction": {
+        "zh": "交接单把 {{actual}} 号写成了「可借用」，它的复写联上还留着前一版的「待修」。你用登记日期核对检修联，确认器材在出库前就已报修。备用柜把待修状态误抄成了可借用。",
+        "en": "The handover sheet marks bird {{actual}} as available, while the carbon copy still says 'awaiting repair.' The date confirms it was due for repair before it left the cabinet. The reserve equipment was issued because the condition was copied incorrectly."
+      },
+      "record": {"zh": "查明备用柜误抄器材状态。", "en": "The reserve cabinet's handover sheet listed the wrong condition."}
+    }
+  },
+  "worlds": {
+    "harry": {
+      "witness": {"zh": "罗温", "en": "Rowan"},
+      "professor": {"zh": "弗立维教授", "en": "Professor Flitwick"},
+      "editions": ["classic", "reserve"]
+    },
+    "parents": {
+      "witness": {"zh": "艾达·芬奇", "en": "Ada Finch"},
+      "professor": {"zh": "梅里克教授", "en": "Professor Merrick"},
+      "editions": ["classic", "reserve"]
+    },
+    "riddle": {
+      "witness": {"zh": "伊芙琳·摩尔", "en": "Evelyn Moore"},
+      "professor": {"zh": "艾尔德里奇教授", "en": "Professor Eldridge"},
+      "editions": ["classic", "reserve"]
+    }
+  }
+}

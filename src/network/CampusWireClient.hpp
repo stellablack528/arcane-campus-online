@@ -12,8 +12,10 @@ class CampusWireClient final : public QObject {
 public:
     explicit CampusWireClient(QObject* parent = nullptr);
     ~CampusWireClient() override;
+    void setEndpoint(const QString& host, quint16 port);
     void setEra(const QString& era);
     void join(const QString& name, const QString& location);
+    void leave();
     void move(const QString& location);
     void say(const QString& text);
     void owl(const QString& target, const QString& text);
@@ -33,6 +35,8 @@ private:
     QTcpSocket socket_;
     QTimer retry_;
     QTimer handshakeDeadline_;
+    QString host_;
+    quint16 port_ = 8888;
     QString name_;
     QString era_;
     QString location_;

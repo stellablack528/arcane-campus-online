@@ -100,7 +100,8 @@ bool CampusWireServer::handleRequest(QTcpSocket* socket, Peer& peer, const QJson
             return reject(QStringLiteral("version_mismatch"), QStringLiteral("联机版本不一致，请更新客户端和服务端。"));
         const auto name = request.value("name").toString().trimmed();
         const wire::Room room{request.value("era").toString(), request.value("location").toString()};
-        if (name.isEmpty() || name.size() > wire::maxNickname || !wire::knownEra(room.era) || !wire::knownScene(room.scene))
+        if (name.isEmpty() || name.size() > wire::maxNickname || !wire::validCampusId(room.era)
+            || !wire::validCampusId(room.scene))
             return reject(QStringLiteral("invalid_identity"), QStringLiteral("无法加入：昵称、时代或地点无效。"));
         for (const auto& other : std::as_const(peers_))
             if (other.room.era == room.era && other.name == name)
@@ -116,7 +117,7 @@ bool CampusWireServer::handleRequest(QTcpSocket* socket, Peer& peer, const QJson
 
     if (type == QLatin1String("move")) {
         const auto scene = request.value("location").toString();
-        if (!wire::knownScene(scene) || scene == peer.room.scene) return true;
+        if (!wire::validCampusId(scene) || scene == peer.room.scene) return true;
         announce(peer, false, socket);
         peer.room.scene = scene; // Moves cannot change the era fixed during hello.
         announce(peer, true, socket);

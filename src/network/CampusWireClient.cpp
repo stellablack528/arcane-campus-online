@@ -8,6 +8,10 @@ namespace arcane::network {
 
 CampusWireClient::CampusWireClient(QObject* parent) : QObject(parent)
 {
+    host_ = qEnvironmentVariable("ARCANE_SERVER_HOST", "127.0.0.1");
+    bool validPort = false;
+    const auto port = qEnvironmentVariable("ARCANE_SERVER_PORT", "8888").toUShort(&validPort);
+    if (validPort && port != 0) port_ = port;
     socket_.setReadBufferSize(wire::readBufferBytes);
     retry_.setSingleShot(true);
     handshakeDeadline_.setSingleShot(true);
@@ -30,6 +34,22 @@ CampusWireClient::CampusWireClient(QObject* parent) : QObject(parent)
 }
 
 CampusWireClient::~CampusWireClient() { resetConnection(); }
+
+void CampusWireClient::setEndpoint(const QString& host, quint16 port)
+{
+    if (host_ == host && port_ == port) return;
+    resetConnection();
+    host_ = host;
+    port_ = port;
+    tryConnect();
+}
+
+void CampusWireClient::leave()
+{
+    resetConnection();
+    name_.clear();
+    location_.clear();
+}
 
 void CampusWireClient::setEra(const QString& era)
 {
@@ -55,7 +75,7 @@ void CampusWireClient::join(const QString& name, const QString& location)
 void CampusWireClient::move(const QString& location)
 {
     const auto scene = wire::canonicalScene(location);
-    if (!wire::knownScene(scene) || location_ == scene) return;
+    if (!wire::validCampusId(scene) || location_ == scene) return;
     location_ = scene; // Keep the latest scene even while disconnected or waiting for welcome.
     if (connected()) send({{"type", "move"}, {"location", location_}});
     else tryConnect();
@@ -63,14 +83,11 @@ void CampusWireClient::move(const QString& location)
 
 void CampusWireClient::tryConnect()
 {
-    if (blocked_ || name_.isEmpty() || !wire::knownEra(era_) || !wire::knownScene(location_)
+    if (blocked_ || name_.isEmpty() || !wire::validCampusId(era_) || !wire::validCampusId(location_)
         || retry_.isActive() || socket_.state() != QAbstractSocket::UnconnectedState) return;
     emit connectionAttempting();
-    const auto host = qEnvironmentVariable("ARCANE_SERVER_HOST", "127.0.0.1");
-    bool ok = false;
-    const auto port = qEnvironmentVariable("ARCANE_SERVER_PORT", "8888").toUShort(&ok);
     handshakeDeadline_.start(5000);
-    socket_.connectToHost(host, ok ? port : 8888);
+    socket_.connectToHost(host_, port_);
 }
 
 void CampusWireClient::retryAfterDisconnect()

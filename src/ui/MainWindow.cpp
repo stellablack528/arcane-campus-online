@@ -4,6 +4,7 @@
 #include "ui/I18n.hpp"
 #include "ui/widgets/CampusTimeWidget.h"
 #include "ui/widgets/CharacterStatusWidget.h"
+#include "ui/widgets/CharacterProfileWidget.h"
 #include "ui/widgets/ChatEventWidget.h"
 #include "ui/widgets/CourseScheduleWidget.h"
 #include "ui/widgets/HouseRankingWidget.h"
@@ -46,6 +47,11 @@ MainWindow::MainWindow(QWidget *parent)
 void MainWindow::setPlayerIdentity(const QString &studentName, const QString &houseName)
 {
     m_characterStatus->setIdentity(studentName, houseName);
+}
+
+void MainWindow::setCharacterProfile(const std::optional<arcane::application::character::Profile>& profile)
+{
+    m_characterProfile->setProfile(profile);
 }
 
 void MainWindow::appendCampusMessage(const QString &channel, const QString &speaker, const QString &text)
@@ -138,7 +144,11 @@ void MainWindow::presentChoices(const QStringList &labels)
 void MainWindow::buildMenu()
 {
     auto *roleMenu = menuBar()->addMenu(TR("menu.character"));
-    roleMenu->addAction(TR("menu.character.profile"))->setEnabled(false);
+    auto *profileAction = roleMenu->addAction(TR("menu.character.profile"));
+    connect(profileAction, &QAction::triggered, this, [this] {
+        setRightDrawerVisible(true);
+        m_rightTabs->setCurrentWidget(m_characterProfile);
+    });
     roleMenu->addAction(TR("menu.character.relationships"))->setEnabled(false);
 
     auto *campusMenu = menuBar()->addMenu(TR("menu.campus"));
@@ -312,10 +322,12 @@ void MainWindow::buildUi()
     m_houseRanking = new HouseRankingWidget(m_rightTabs);
     m_courses = new CourseScheduleWidget(m_rightTabs);
     m_inventory = new InventoryWidget(m_rightTabs);
+    m_characterProfile = new CharacterProfileWidget(m_rightTabs);
     m_rightTabs->addTab(m_characterStatus, QString());
     m_rightTabs->addTab(m_houseRanking, QString());
     m_rightTabs->addTab(m_courses, QString());
     m_rightTabs->addTab(m_inventory, QString());
+    m_rightTabs->addTab(m_characterProfile, QString());
     rightDrawerLayout->addWidget(rightHeader);
     rightDrawerLayout->addWidget(m_rightTabs, 1);
 
@@ -446,11 +458,12 @@ void MainWindow::retranslateUi()
     if (m_rightDrawerTitle) m_rightDrawerTitle->setText(TR("drawer.journal.title"));
     if (m_leftDrawerButton) m_leftDrawerButton->setText(TR("drawer.scene.toggle"));
     if (m_rightDrawerButton) m_rightDrawerButton->setText(TR("drawer.journal.toggle"));
-    if (m_rightTabs && m_rightTabs->count() == 4) {
+    if (m_rightTabs) {
         m_rightTabs->setTabText(0, TR("drawer.tab.status"));
         m_rightTabs->setTabText(1, TR("drawer.tab.house"));
         m_rightTabs->setTabText(2, TR("drawer.tab.classes"));
         m_rightTabs->setTabText(3, TR("drawer.tab.inventory"));
+        m_rightTabs->setTabText(m_rightTabs->indexOf(m_characterProfile), TR("drawer.tab.profile"));
     }
     if (statusBar()) {
         statusBar()->showMessage(TR("chat.feedback.disconnected"));

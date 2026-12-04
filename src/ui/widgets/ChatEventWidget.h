@@ -65,6 +65,8 @@ private:
     QPushButton *m_sendButton = nullptr;
     QLabel *m_titleLabel = nullptr;
     QLabel *m_sceneHeaderLabel = nullptr;
+    QLabel *m_objectiveLabel = nullptr;
+    QLabel *m_choicePrompt = nullptr;
     QWidget *m_choiceBar = nullptr;
     QGridLayout *m_choiceLayout = nullptr;
     QStringList m_channelLabels;
